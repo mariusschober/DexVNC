@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A row inside a card: no shape of its own, the card clips it. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android" android:exitFadeDuration="120">
+    <item android:state_focused="true">
+        <color android:color="?attr/colorSurfaceContainerHighest" />
+    </item>
+    <item android:state_pressed="true">
+        <color android:color="?attr/colorSurfaceContainerHighest" />
+    </item>
+    <item android:state_hovered="true">
+        <color android:color="?attr/colorSurfaceContainerHigh" />
+    </item>
+    <item>
+        <color android:color="@android:color/transparent" />
+    </item>
+</selector>

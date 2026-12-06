@@ -1,14 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.DexVNC" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">#4FC3F7</item>
-        <item name="android:windowBackground">#101418</item>
+    <!-- Light by default; values-night/themes.xml points this at the dark roles. -->
+    <style name="Platform.DexVNC" parent="Base.Roles.Light" />
+
+    <!-- The app follows the system's light or dark setting (DeX has its own). -->
+    <style name="Theme.DexVNC" parent="Platform.DexVNC">
+        <item name="shapeAppearanceCornerSmall">@style/Shape.DexVNC.Small</item>
+        <item name="shapeAppearanceCornerMedium">@style/Shape.DexVNC.Medium</item>
+        <item name="shapeAppearanceCornerLarge">@style/Shape.DexVNC.Large</item>
+        <item name="textInputStyle">@style/Widget.DexVNC.TextField</item>
+        <item name="materialButtonToggleGroupStyle">@style/Widget.DexVNC.ToggleGroup</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Activity</item>
     </style>
-    <!-- Viewer: black, no animations, no system decorations of our own. -->
-    <style name="Theme.DexVNC.Viewer" parent="Theme.DexVNC">
+
+    <!-- Viewer: always dark around the remote desktop, no window animations. -->
+    <style name="Theme.DexVNC.Viewer" parent="Base.Roles.Dark">
+        <item name="shapeAppearanceCornerSmall">@style/Shape.DexVNC.Small</item>
+        <item name="shapeAppearanceCornerMedium">@style/Shape.DexVNC.Medium</item>
+        <item name="shapeAppearanceCornerLarge">@style/Shape.DexVNC.Large</item>
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:windowAnimationStyle">@null</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+    </style>
+
+    <style name="Shape.DexVNC.Small" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">10dp</item>
+    </style>
+    <style name="Shape.DexVNC.Medium" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">14dp</item>
+    </style>
+    <style name="Shape.DexVNC.Large" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">20dp</item>
     </style>
 </resources>

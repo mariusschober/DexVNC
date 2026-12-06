@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Soft brand light behind the logo on the welcome screen. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient
+        android:type="radial"
+        android:gradientRadius="50%p"
+        android:startColor="#403D7BFF"
+        android:centerColor="#186B4BFF"
+        android:endColor="#003D7BFF" />
+</shape>

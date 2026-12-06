@@ -1,5 +1,6 @@
 package io.github.mariusschober.dexvnc.ui.launcher
 
+import android.content.res.ColorStateList
 import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
@@ -9,13 +10,15 @@ import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
 import io.github.mariusschober.dexvnc.R
 import io.github.mariusschober.dexvnc.data.Connection
-import io.github.mariusschober.dexvnc.data.HostPort
+import io.github.mariusschober.dexvnc.ui.design.ConnectionLook
 
 /**
- * One row per saved connection. Stable ids keep focus on the same row across refreshes.
- * [onActivate] is a click or Enter, [onMenu] a right-click, [onFocused] reports the focused row.
+ * One tile per saved computer. Stable ids keep focus on the same tile across refreshes.
+ * [onActivate] is a click or Enter, [onMenu] a right-click or the tile's ⋮ button,
+ * [onFocused] reports the focused tile.
  */
 class ConnectionListAdapter(
     private val onActivate: (Connection) -> Unit,
@@ -37,26 +40,29 @@ class ConnectionListAdapter(
     }
 
     inner class Holder(view: View) : RecyclerView.ViewHolder(view) {
+        private val avatar: TextView = view.findViewById(R.id.item_avatar)
         private val name: TextView = view.findViewById(R.id.item_name)
         private val address: TextView = view.findViewById(R.id.item_address)
         private val lastUsed: TextView = view.findViewById(R.id.item_last_used)
-        private val viewOnlyBadge: TextView = view.findViewById(R.id.item_badge_view_only)
-        private val qualityBadge: TextView = view.findViewById(R.id.item_badge_quality)
+        private val chipSsh: TextView = view.findViewById(R.id.item_chip_ssh)
+        private val chipViewOnly: TextView = view.findViewById(R.id.item_chip_view_only)
+        private val chipQuality: TextView = view.findViewById(R.id.item_chip_quality)
+        private val more: MaterialButton = view.findViewById(R.id.item_more)
 
         fun bind(connection: Connection) {
             val context = itemView.context
+            val tint = ConnectionLook.tint(context, connection.id)
+            avatar.text = ConnectionLook.initial(connection)
+            avatar.backgroundTintList = ColorStateList.valueOf(tint.container)
+            avatar.setTextColor(tint.content)
             name.text = connection.name
-            // Through SSH the row shows the login and the SSH server, which is where the connection really goes.
-            address.text = if (connection.sshEnabled) {
-                "${connection.sshUser}@${connection.sshHost}"
-            } else {
-                HostPort.format(connection.host, connection.port)
-            }
-            viewOnlyBadge.isVisible = connection.viewOnly
-            qualityBadge.isVisible = !connection.autoSelect
-            qualityBadge.text = context.getString(R.string.launcher_badge_quality, connection.qualityLevel)
+            address.text = ConnectionLook.address(context, connection)
+            chipSsh.isVisible = connection.sshEnabled
+            chipViewOnly.isVisible = connection.viewOnly
+            chipQuality.isVisible = !connection.autoSelect
+            chipQuality.text = context.getString(R.string.tile_chip_quality, connection.qualityLevel)
             lastUsed.text = if (connection.lastUsed <= 0L) {
-                context.getString(R.string.launcher_never_used)
+                context.getString(R.string.tile_never_used)
             } else {
                 val relative = DateUtils.getRelativeTimeSpanString(
                     connection.lastUsed,
@@ -64,11 +70,15 @@ class ConnectionListAdapter(
                     DateUtils.MINUTE_IN_MILLIS,
                     DateUtils.FORMAT_ABBREV_RELATIVE,
                 )
-                context.getString(R.string.launcher_last_used, relative)
+                context.getString(R.string.tile_last_used, relative)
             }
+            more.contentDescription = context.getString(R.string.tile_more, connection.name)
+            more.tooltipText = more.contentDescription
+            more.setOnClickListener { onMenu(it, connection) }
+            itemView.contentDescription = "${connection.name}, ${address.text}, ${lastUsed.text}"
             itemView.setOnClickListener { onActivate(connection) }
-            itemView.setOnContextClickListener { row ->
-                onMenu(row, connection)
+            itemView.setOnContextClickListener { tile ->
+                onMenu(tile, connection)
                 true
             }
             itemView.setOnFocusChangeListener { _, hasFocus ->

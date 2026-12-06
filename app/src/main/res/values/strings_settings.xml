@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_fullscreen_title">Open sessions full screen</string>
+    <string name="settings_fullscreen_help">Fills the whole monitor and hides the DeX taskbar. F8 → Exit fullscreen returns to a window.</string>
+    <string name="settings_stats_title">Show performance overlay on connect</string>
+    <string name="settings_stats_help">Opens the stats overlay when a session starts.</string>
+    <string name="settings_wifi_title">Wi-Fi low-latency mode</string>
+    <string name="settings_wifi_help">Holds a low-latency Wi-Fi lock while a viewer is visible.</string>
+    <string name="settings_reconnect_title">Auto-reconnect</string>
+    <string name="settings_reconnect_help">Retries dropped sessions with backoff. Never retries after an authentication failure.</string>
+    <string name="settings_confirm_title">Confirm before disconnect</string>
+    <string name="settings_confirm_help">Asks before closing a live session.</string>
+    <string name="settings_connect_on_launch">Connect on launch</string>
+    <string name="settings_connect_on_launch_help">Opens that connection as soon as DexVNC starts.</string>
+    <string name="settings_connect_off">Off</string>
+    <string name="settings_connection_label">%1$s (%2$s)</string>
+    <string name="settings_ssh_title">This phone\'s SSH key</string>
+    <string name="settings_ssh_creating">Creating key…</string>
+    <string name="settings_ssh_unavailable">SSH key unavailable: %1$s</string>
+    <string name="settings_ssh_storage_strongbox">Stored in secure hardware (StrongBox)</string>
+    <string name="settings_ssh_storage_tee">Stored in secure hardware (TEE)</string>
+    <string name="settings_ssh_storage_software">Stored in software</string>
+    <string name="settings_ssh_copy">Copy public key</string>
+    <string name="settings_ssh_copied">Public key copied</string>
+    <string name="settings_ssh_clip_label">DexVNC SSH public key</string>
+    <string name="settings_ssh_share">Share</string>
+    <string name="settings_ssh_share_title">Share public key</string>
+    <string name="settings_ssh_new">Create new key</string>
+    <string name="settings_ssh_new_title">Create a new SSH key?</string>
+    <string name="settings_ssh_new_message">Servers that trust the current key will refuse the new one until you add it again.</string>
+    <string name="settings_ssh_new_confirm">Create key</string>
+    <string name="settings_done">Done (Esc)</string>
+    <string name="settings_about">DexVNC — GPL-3.0 — built on TigerVNC</string>
+</resources>

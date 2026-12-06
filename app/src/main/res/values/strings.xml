@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">DexVNC</string>
 
+    <!-- Shared button labels -->
+    <string name="common_cancel">Cancel</string>
+    <string name="common_close">Close</string>
+
     <!-- Viewer window (coordinator) -->
     <string name="viewer_no_target">No connection selected.\n\nEsc closes this window.</string>
     <string name="viewer_connecting">Connecting to %1$s…</string>

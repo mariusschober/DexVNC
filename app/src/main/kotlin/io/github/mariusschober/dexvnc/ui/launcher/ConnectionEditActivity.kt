@@ -400,6 +400,8 @@ class ConnectionEditActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_CONNECTION_ID = "connection_id"
         const val RESULT_CONNECTION_ID = "connection_id"
+        /** Boolean: the user chose "Save and connect"; the list connects right away. */
+        const val RESULT_CONNECT = "connect"
         private const val NO_ID = 0L
 
         /** Intent that creates ([connectionId] 0) or edits a connection. */

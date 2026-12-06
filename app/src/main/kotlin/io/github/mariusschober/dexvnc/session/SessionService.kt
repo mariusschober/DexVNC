@@ -44,7 +44,7 @@ class SessionService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_fg)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.session_connected, name))
             .setOngoing(true)
             .setContentIntent(open)
