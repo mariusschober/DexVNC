@@ -74,7 +74,7 @@ class ConnectionJsonTest {
 
     @Test
     fun sshFieldsRoundTripUnchanged() {
-        val tunnel = full.copy(id = 9, sshEnabled = false, sshHost = "10.0.0.7", sshPort = 22, sshUser = "bob", sshHostKey = "")
+        val tunnel = full.copy(id = 9, sshEnabled = false, sshHost = "ssh.example.test", sshPort = 22, sshUser = "bob", sshHostKey = "")
         assertEquals(listOf(tunnel), roundTrip(tunnel))
         val escaped = full.copy(sshHost = "odd\"host\\", sshUser = "a\tb", sshHostKey = "SHA256:\u0001x")
         assertEquals(listOf(escaped), roundTrip(escaped))

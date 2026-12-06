@@ -12,7 +12,7 @@ class ConnectionMappingTest {
             name = "Desk",
             host = "127.0.0.1",
             port = 5901,
-            password = "secret",
+            password = "fixture-password",
             viewOnly = true,
             autoSelect = false,
             qualityLevel = 2,
@@ -47,6 +47,6 @@ class ConnectionMappingTest {
             ),
             stored,
         )
-        assertEquals(connection, stored.toConnection("secret"))
+        assertEquals(connection, stored.toConnection("fixture-password"))
     }
 }
