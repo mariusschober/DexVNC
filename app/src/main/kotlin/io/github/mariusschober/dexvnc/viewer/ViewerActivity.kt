@@ -1,9 +1,10 @@
 package io.github.mariusschober.dexvnc.viewer
 
 import android.app.Activity
-import android.content.Context
+import android.app.ActivityOptions
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -13,6 +14,7 @@ import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -296,7 +298,12 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
             NativeSession.STATE_CONNECTING -> showStatus(getString(R.string.viewer_connecting, t?.name ?: ""))
             NativeSession.STATE_AUTHENTICATING -> showStatus(getString(R.string.viewer_authenticating))
             NativeSession.STATE_CONNECTED -> {
+                // Only the first connect of a target: a reconnect keeps whatever the user chose with F8.
+                val firstConnect = !everConnected
                 everConnected = true
+                if (firstConnect && !fullscreen.isFullscreen && AppSettingsStore.get(this).startFullscreen) {
+                    fullscreen.enter()
+                }
                 reconnectAttempt = 0
                 hideStatus()
                 registerBack()
@@ -432,12 +439,33 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         const val EXTRA_PORT = "port"
         const val EXTRA_PASSWORD_OBF_HEX = "password_obf_hex"
 
-        fun start(context: Context, connectionId: Long) {
-            context.startActivity(
-                Intent(context, ViewerActivity::class.java)
-                    .putExtra(EXTRA_CONNECTION_ID, connectionId)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        fun start(from: Activity, connectionId: Long) =
+            start(from, Bundle().apply { putLong(EXTRA_CONNECTION_ID, connectionId) })
+
+        /**
+         * Starts the viewer in its own task (own taskAffinity, so it gets a window of its own
+         * in DeX instead of the launcher's). When [from] sits in a desktop window, the new
+         * task gets the display's usable area as launch bounds, i.e. it opens maximized:
+         * One UI 9 DeX refuses requestFullscreenMode, and launch bounds are the public way
+         * to size a new desktop window. Android ignores them outside freeform windowing.
+         */
+        fun start(from: Activity, extras: Bundle?) {
+            val intent = Intent(from, ViewerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            extras?.let(intent::putExtras)
+            from.startActivity(intent, maximizedLaunchOptions(from))
+        }
+
+        private fun maximizedLaunchOptions(from: Activity): Bundle? {
+            if (!from.isInMultiWindowMode) return null
+            val metrics = from.windowManager.maximumWindowMetrics
+            // Taskbar and status bar only: the caption bar is drawn inside the window's bounds.
+            val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
+                WindowInsets.Type.navigationBars() or WindowInsets.Type.statusBars()
             )
+            val b = metrics.bounds
+            val bounds = Rect(b.left + insets.left, b.top + insets.top, b.right - insets.right, b.bottom - insets.bottom)
+            Log.i(TAG, "launch bounds $bounds in ${b.width()}x${b.height()} (insets $insets)")
+            return ActivityOptions.makeBasic().setLaunchBounds(bounds).toBundle()
         }
 
         private fun hexToBytes(hex: String): ByteArray? {

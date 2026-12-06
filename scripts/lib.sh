@@ -11,7 +11,8 @@
 
 # ---- constants -------------------------------------------------------------
 APP_ID=io.github.mariusschober.dexvnc
-ACTIVITY=.viewer.ViewerActivity
+# Viewer launches go through the shortcut entry point, which opens the viewer maximized.
+ACTIVITY=.shortcut.ConnectActivity
 LAUNCHER=.ui.launcher.LauncherActivity
 # The agent desktop (Xvnc :1) listens on the VPS loopback at this port.
 AGENT_REMOTE_PORT=5901

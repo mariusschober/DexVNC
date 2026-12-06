@@ -133,6 +133,13 @@ Lessons that cost time and must not be relearned:
   `adb reverse` go over Wireless debugging. The scripts pick the wireless entry
   automatically (scripts/README.md). Using the phone without the Mac needs a
   route of its own (S1 tailnet listener or the in-app SSH tunnel, PLAN M6).
+- **One UI 9 DeX is Android desktop windowing** (`ShellDesktopMode`,
+  `DesktopTasksController`). `Activity.requestFullscreenMode` is refused there
+  ("Not allow change to fullscreen windowing on desktop windowing") and its
+  callback never fires. The manifest `<layout>` default size is ignored too: DeX
+  remembers its own window sizes. The viewer therefore opens through
+  `ConnectActivity` with launch bounds that fill the display, in a task of its
+  own, and hides the system bars on connect.
 - **`ssh -f` with a command keeps the caller's pipe open.** The forked master
   inherits stdout/stderr, so `tunnel.sh agent | …` hung. ssh now logs to
   `~/.ssh/dexvnc-agent.log`.
