@@ -72,14 +72,18 @@ cmd_agent() {
     # A session (sleep) instead of -N: sshd sets TCP_NODELAY only when a session
     # starts. With -N, Nagle stays on server->client and small replies wait for
     # the previous segment's ACK (about +1 RTT while updates stream).
-    ssh -f -M -S "$SSH_CONTROL_SOCKET" \
+    # -f forks after login and the child keeps the stdout/stderr it inherited,
+    # so `tunnel.sh agent | tee` would never see EOF. ssh writes to a log instead.
+    tunnel_log="${SSH_CONTROL_SOCKET%.sock}.log"
+    : >"$tunnel_log"
+    ssh -f -M -S "$SSH_CONTROL_SOCKET" -E "$tunnel_log" \
       -o ClearAllForwardings=yes \
       -o RequestTTY=no \
       -o ServerAliveInterval=15 \
       -o BatchMode=yes \
       -o ConnectTimeout=10 \
-      "$SSH_ALIAS_AGENT_DESKTOP" 'exec sleep 2147483647' </dev/null \
-      || die "SSH tunnel failed. Check that Tailscale is up on this Mac and that ssh reaches $SSH_ALIAS_AGENT_DESKTOP."
+      "$SSH_ALIAS_AGENT_DESKTOP" 'exec sleep 2147483647' </dev/null >/dev/null 2>>"$tunnel_log" \
+      || die "SSH tunnel failed (see $tunnel_log). Check that Tailscale is up on this Mac and that ssh reaches $SSH_ALIAS_AGENT_DESKTOP."
     ssh -S "$SSH_CONTROL_SOCKET" -O forward \
       -L "$LOCAL_PORT_AGENT_DESKTOP:127.0.0.1:$AGENT_REMOTE_PORT" \
       "$SSH_ALIAS_AGENT_DESKTOP" >/dev/null \

@@ -128,6 +128,14 @@ Lessons that cost time and must not be relearned:
 - **A locked phone stops every DeX activity.** `isKeyguardShowing=true` →
   `STOPPED`, surface destroyed. The session stays connected through the
   foreground service; presenting again after unlock still has to be verified.
+- **DeX takes the phone's only USB-C port.** Once the monitor, keyboard and
+  mouse are plugged in, the Mac has no USB link to the phone, so adb and
+  `adb reverse` go over Wireless debugging. The scripts pick the wireless entry
+  automatically (scripts/README.md). Using the phone without the Mac needs a
+  route of its own (S1 tailnet listener or the in-app SSH tunnel, PLAN M6).
+- **`ssh -f` with a command keeps the caller's pipe open.** The forked master
+  inherits stdout/stderr, so `tunnel.sh agent | …` hung. ssh now logs to
+  `~/.ssh/dexvnc-agent.log`.
 - **The phone may be shared with other tools.** Never `logcat -c` (read with
   `-T <device time>`), never `adb reverse --remove-all`, and check
   `mCurrentFocus` before injecting input.

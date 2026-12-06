@@ -83,11 +83,49 @@ adbx() {
   adb -s "$ANDROID_SERIAL" "$@"
 }
 
+# Reads `adb devices` output on stdin. Prints the adb serial to use for the
+# phone whose USB serial is $1: the USB entry when it is attached, else its
+# wireless-debugging entry, which adb names adb-<serial>-<suffix>._adb-tls-connect._tcp
+# when it found the phone over mDNS. Prints nothing when neither is ready.
+pick_adb_serial() {
+  awk -v want="$1" '
+    $2 != "device" { next }
+    $1 == want { usb = $1 }
+    wifi == "" && index($1, "adb-" want "-") == 1 { wifi = $1 }
+    END { if (usb != "") print usb; else if (wifi != "") print wifi }
+  '
+}
+
+# In DeX the phone's only USB-C port feeds the monitor, keyboard and mouse, so
+# adb has to use Wireless debugging. dev.env keeps the USB serial; this swaps in
+# the wireless entry for the same phone: the mDNS name, else (after a manual
+# `adb connect host:port`, e.g. over Tailscale) any ready device whose
+# ro.serialno is the USB serial. Leaves ANDROID_SERIAL alone when nothing matches.
+resolve_android_serial() {
+  local devices picked cand
+  [ -n "${ANDROID_SERIAL:-}" ] || return 0
+  command -v adb >/dev/null 2>&1 || return 0
+  devices="$(adb devices 2>/dev/null || true)"
+  picked="$(printf '%s\n' "$devices" | pick_adb_serial "$ANDROID_SERIAL")"
+  if [ -z "$picked" ]; then
+    for cand in $(printf '%s\n' "$devices" | awk '$2 == "device" { print $1 }'); do
+      if [ "$(adb -s "$cand" shell getprop ro.serialno 2>/dev/null | tr -d '\r')" = "$ANDROID_SERIAL" ]; then
+        picked="$cand"
+        break
+      fi
+    done
+  fi
+  if [ -n "$picked" ] && [ "$picked" != "$ANDROID_SERIAL" ]; then
+    ANDROID_SERIAL="$picked"
+    log "phone reached over Wireless debugging"
+  fi
+}
+
 need_device() {
   local state
   [ -n "${ANDROID_SERIAL:-}" ] || die "ANDROID_SERIAL is not set in dev.env (see dev.env.example)"
   state="$(adbx get-state 2>/dev/null || true)"
-  [ "$state" = device ] || die "phone ($ANDROID_SERIAL) is not ready (adb state: ${state:-not connected}). Unlock it, accept the USB debugging prompt, check the cable, then retry."
+  [ "$state" = device ] || die "phone ($ANDROID_SERIAL) is not ready (adb state: ${state:-not connected}). Unlock it and check the USB cable or Wireless debugging (in DeX the port is usually taken: pair with adb pair), then retry."
 }
 
 # Prints the pid of the running app (first pid), or nothing when it is not running.
@@ -151,4 +189,5 @@ dex_display_id() {
 # Loads dev.env unless a test asked otherwise.
 if [ "${DEXVNC_LIB_NO_LOAD:-0}" != 1 ]; then
   load_dev_env
+  resolve_android_serial
 fi
