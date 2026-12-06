@@ -20,6 +20,10 @@ TigerVNC 1.16.2's `common/` library. Read `docs/PLAN.md`,
    VNC services, never change server config without the user's explicit approval.
 3. **VNC auth:** after one failed authentication, stop and report. Repeated failures
    blacklist 127.0.0.1 for every tunnel client, including the user's Mac.
+   Xvnc black-marks **every connection that does not authenticate**, not only wrong
+   passwords: `nc -z`, banner reads and handshake probes through the tunnel all count,
+   and only a successful login clears the marks (5 marks block 127.0.0.1). Never probe
+   the VNC port; check the local listener with `lsof` (`port_listening` in scripts/lib.sh).
 4. **Phone:** don't uninstall other apps or change device settings. Ask the user for
    anything physical (plugging the keyboard, starting DeX).
 5. Follow the threading rules in ARCHITECTURE.md §1. Only the protocol thread touches
