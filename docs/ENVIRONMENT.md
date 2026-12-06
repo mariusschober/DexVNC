@@ -1,0 +1,95 @@
+# Environment: measured facts (2026-12-06)
+
+Everything here was measured on the real machines on 2026-12-06. Treat it as the
+baseline every later measurement is compared against. Machine-specific secrets
+(IP addresses, device serial, passwords) are **not** in this public repo; they
+live in the git-ignored `dev.env` (see `dev.env.example`).
+
+## 1. Server (VPS)
+
+| Item | Value |
+|---|---|
+| Host | Oracle Cloud Ampere A1, Ubuntu 24.04 **aarch64**, 4 cores, 23 GB RAM |
+| VNC server | **TigerVNC 1.13.1** (`Xtigervnc`, Ubuntu package `tigervnc-standalone-server 1.13.1+dfsg-2build2`) |
+| User desktop | display `:2`, port **5902**, systemd *user* unit `vnc-desktop.service` (script `~/.local/bin/vps-desktop-session`) |
+| Agent desktop | display `:1`, port **5901**, unit `work-desktop.service` (user `agent`). **Use this one for automated testing.** |
+| Xvnc flags (user desktop) | `-localhost -rfbport 5902 -SecurityTypes VncAuth -geometry 2560x1600 -depth 24 -dpi 96 -AlwaysShared -DisconnectClients=0 -AcceptSetDesktopSize=1` |
+| Listening | `127.0.0.1` and `[::1]` only (no tailnet/public listener) |
+| Desktop | XFCE 4 + `xfwm4`, **compositing off** (good: less damage) |
+| Server keyboard layout | XKB `rules=evdev model=pc105 layout=de` (**German**) |
+| Also installed | KasmVNC 1.5.2 (alternative mode of the same session script), noVNC 1.3.0, xrdp 0.9.24 + xorgxrdp |
+| Logs | journald: `journalctl --user -u vnc-desktop.service` (EncodeManager stats are printed at each disconnect) |
+
+What the Mac viewer negotiates (from the server's EncodeManager stats): **Tight** for
+solid/indexed/bitmap rects and **Tight JPEG** for full-colour rects, 32 bpp
+little-endian rgb888, protocol 3.8, VncAuth. Typical session: 2395 updates,
+4.9 k rects, 33 Mpixels → 2.9 MiB on the wire (1:43).
+
+Server log quirk worth knowing: `Input: Added unknown keysym 0xb8 to keycode 202`.
+Xvnc is mapping **keysyms** onto its own (German) layout and adds missing ones on
+the fly. This is why a Spanish keyboard works perfectly from the Mac.
+
+## 2. Mac (development host)
+
+| Item | Value |
+|---|---|
+| Hardware | Apple M1 Pro, 16 GB RAM, ~57 GB free disk (87 % used: keep build caches tidy) |
+| Viewer used today | **TigerVNC Viewer 1.16.2**, default settings (AutoSelect on), started by `~/bin/vnc-desktop` through an SSH tunnel (ControlMaster) to `localhost:5902` |
+| SSH aliases | `vps-agent` (agent, no sudo), `agents-vps` (admin, sudo: do not use for app work), `vps-marius` (user desktop, LocalForward 5911→5902), `vps-work` (agent desktop, LocalForward 5910→5901). All reach the VPS only over Tailscale. |
+| Android SDK | `~/Library/Android/sdk`: platforms 34/35/36, build-tools 34/35/36, **NDK 27.0.12077973**, SDK CMake **3.22.1**, platform-tools (adb 37.0.0) |
+| JDK | Temurin 17.0.19 on `PATH` (an Oracle JDK 18 also exists; Gradle must use 17+) |
+| Missing | Homebrew `cmake`/`ninja` (use the SDK's CMake), Docker, `platforms;android-37` (install with `sdkmanager` when compileSdk 37 is needed) |
+
+## 3. Phone
+
+| Item | Value |
+|---|---|
+| Model | Galaxy S23 Ultra **SM-S918B** (Snapdragon 8 Gen 2, `arm64-v8a`, Adreno) |
+| OS | **Android 17 (SDK 37), One UI 9** (`ro.build.version.oneui=90000`, build `CP2A.260605.016`, security patch 2026-10-05) |
+| DeX | Active on external **Dell S2419H, 1920×1080 @ 60 Hz**, display flag `FLAG_EXTERNAL_DEX_HOSTING` (display id was 11; ids change on replug, always look it up) |
+| DeX window system | **AOSP desktop windowing**: apps live in a freeform root task named `Desk`, with WM-Shell captions (`Caption of Task`, `ReusableWindowDecorViewHost`), `DexTaskbarWindow`. Settings keys `desktop_windowing_*` exist. *This is not "classic DeX".* |
+| DeX density | 160 dpi (`screen_zoom_on_external_desktop_display=160`), font scale 0.9 |
+| Input hardware | 2.4 GHz wireless **keyboard + mouse combo** on one USB dongle (VID `0x32C2` / PID `0x0066`). Physical layout: **Spanish ISO**. Currently not plugged into the phone (it was seen before). |
+| Android keyboard layout | The phone currently applies the **German** key character map overlay to physical keyboards. **Must be set to Spanish** for this device (Settings → General management → Physical keyboard), otherwise every app types wrong characters. |
+| Installed VNC apps | AVNC (`com.gaurav.avnc`), bVNC Free, MultiVNC, RealVNC Viewer |
+| Tailscale | Android app 1.106.3, foreground service, standby bucket `active`, **not** exempt from battery optimisation |
+| Wi-Fi | 802.11ac, 5.5 GHz, RSSI −69 dBm, link 117 Mbps TX / 260 Mbps RX; chip supports `WIFI_FEATURE_LOW_LATENCY` |
+
+## 4. Network: the most important numbers
+
+| Path | RTT |
+|---|---|
+| Mac → VPS over Tailscale (direct UDP, no DERP) | **53 ms**, steady |
+| Mac → 1.1.1.1 (no Tailscale) | 33 ms avg |
+| Phone → 1.1.1.1 (no Tailscale) | 39 ms avg (31–80) |
+| Phone → LAN gateway (Wi-Fi only) | 12 ms avg (5–32) |
+| **Phone → VPS over Tailscale** (direct, confirmed from the VPS side) | run 1: 114 / **209** / 597 ms (min/avg/max), run 2: 73 / **117** / 165 ms |
+| Mac → phone over Tailscale, same LAN | **59 ms** (LAN alone is ~12 ms) |
+| TCP connect + SSH banner, VPS port 22 | Mac 153–194 ms, **phone 227–343 ms** |
+
+**Conclusion.** The phone's Wi-Fi and internet path are fine (+6 ms over the Mac).
+The **Tailscale Android data path adds ≈ 45–60 ms per round trip** and a lot of
+jitter. No VNC client can hide that, so it gets its own work track (PLAN.md,
+milestone M6 "Network path") with measurements made *inside the foreground app*,
+because `adb shell` pings run outside it.
+
+Also note: at 53 ms RTT, a stop-and-wait VNC client (one `FramebufferUpdateRequest`
+per frame) is capped at roughly 1000 / (53 + decode) ≈ **15–18 fps**. At the phone's
+117 ms it is **~8 fps**. This alone explains most of the "laggy" feel of
+libvncclient-based apps.
+
+## 5. How to re-measure
+
+```bash
+# Mac -> VPS
+tailscale ping -c 5 "$VPS_TS_IP"
+# Phone -> VPS (outside any app; pessimistic)
+adb shell ping -c 25 -i 0.2 "$VPS_TS_IP" | tail -1
+# Phone -> internet (no Tailscale)
+adb shell ping -c 25 -i 0.2 1.1.1.1 | tail -1
+# Which path does the VPS see for the phone? (direct vs relay)
+ssh -o ClearAllForwardings=yes vps-agent 'tailscale status' | grep -i s23
+```
+
+Inside the app, the stats overlay reports the RFB fence RTT; that number is
+authoritative (see ARCHITECTURE.md §9).

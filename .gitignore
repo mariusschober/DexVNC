@@ -1,0 +1,28 @@
+# Android / Gradle
+.gradle/
+build/
+**/build/
+.cxx/
+**/.cxx/
+local.properties
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+.externalNativeBuild/
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+# Signing
+*.jks
+*.keystore
+keystore.properties
+# Machine-specific config and secrets (see dev.env.example)
+dev.env
+*.passwd
+# Benchmark / log output
+out/
+logs/
