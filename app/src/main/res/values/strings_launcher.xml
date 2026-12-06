@@ -51,6 +51,26 @@
     <string name="edit_save_failed">Could not protect the password. The connection was not saved.</string>
     <string name="edit_not_found">That connection no longer exists.</string>
 
+    <!-- SSH tunnel in the editor -->
+    <string name="edit_ssh_label">Connect through SSH</string>
+    <string name="edit_ssh_help">For servers whose VNC listens only on localhost. Uses this phone\'s SSH key (Settings → SSH key).</string>
+    <string name="edit_ssh_server_label">SSH server</string>
+    <string name="edit_ssh_server_help">Host or host:port. The port defaults to 22.</string>
+    <string name="edit_ssh_user_label">SSH user</string>
+    <string name="edit_ssh_user_help">Login name on the SSH server.</string>
+    <string name="edit_ssh_hostkey_pinned">Server key: %1$s</string>
+    <string name="edit_ssh_hostkey_none">Server key: confirmed on the first connect</string>
+    <string name="edit_ssh_forget">Forget</string>
+    <string name="edit_server_label_ssh">VNC address on the SSH server</string>
+    <string name="edit_server_ssh_default">127.0.0.1:5901</string>
+    <string name="edit_server_help_ssh">Address as seen from the SSH server, for example 127.0.0.1:5901</string>
+    <string name="edit_server_preview_ssh">Connects to %1$s on the SSH server</string>
+    <string name="edit_ssh_server_empty">Enter the SSH server address.</string>
+    <string name="edit_ssh_server_port">Port must be 1 to 65535.</string>
+    <string name="edit_ssh_server_suffix">Only :port may follow the ].</string>
+    <string name="edit_ssh_user_empty">Enter the SSH user.</string>
+    <string name="edit_ssh_user_invalid">No spaces, @ or : in the user name.</string>
+
     <!-- Server address errors (see HostPortError) -->
     <string name="hostport_error_empty">Enter a server address.</string>
     <string name="hostport_error_spaces">Remove the spaces from the address.</string>
@@ -77,6 +97,24 @@
     <string name="settings_connect_on_launch_help">Opens that connection as soon as DexVNC starts.</string>
     <string name="settings_connect_off">Off</string>
     <string name="settings_connection_label">%1$s (%2$s)</string>
+
+    <!-- This phone's SSH key -->
+    <string name="settings_ssh_title">This phone\'s SSH key</string>
+    <string name="settings_ssh_creating">Creating key…</string>
+    <string name="settings_ssh_unavailable">SSH key unavailable: %1$s</string>
+    <string name="settings_ssh_storage_strongbox">Stored in secure hardware (StrongBox)</string>
+    <string name="settings_ssh_storage_tee">Stored in secure hardware (TEE)</string>
+    <string name="settings_ssh_storage_software">Stored in software</string>
+    <string name="settings_ssh_copy">Copy public key</string>
+    <string name="settings_ssh_copied">Public key copied</string>
+    <string name="settings_ssh_clip_label">DexVNC SSH public key</string>
+    <string name="settings_ssh_share">Share</string>
+    <string name="settings_ssh_share_title">Share public key</string>
+    <string name="settings_ssh_new">Create new key</string>
+    <string name="settings_ssh_new_title">Create a new SSH key?</string>
+    <string name="settings_ssh_new_message">Servers that trust the current key will refuse the new one until you add it again.</string>
+    <string name="settings_ssh_new_confirm">Create key</string>
+
     <string name="settings_done">Done (Esc)</string>
     <string name="settings_about">DexVNC — GPL-3.0 — built on TigerVNC</string>
 </resources>

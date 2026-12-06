@@ -1,10 +1,16 @@
 package io.github.mariusschober.dexvnc.ui.launcher
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
+import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import io.github.mariusschober.dexvnc.R
@@ -13,10 +19,15 @@ import io.github.mariusschober.dexvnc.data.AppSettingsStore
 import io.github.mariusschober.dexvnc.data.Connection
 import io.github.mariusschober.dexvnc.data.ConnectionStores
 import io.github.mariusschober.dexvnc.data.HostPort
+import io.github.mariusschober.dexvnc.ssh.SshKeys
+import java.util.concurrent.Executors
 
 /**
  * App settings. Every change is saved immediately. Esc closes the dropdown if it is open,
  * otherwise the screen.
+ *
+ * The SSH key section shows this phone's public key. The Keystore calls run on a background
+ * thread, and the buttons stay disabled until the key is loaded.
  */
 class SettingsActivity : AppCompatActivity() {
 
@@ -26,9 +37,20 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var swReconnect: MaterialSwitch
     private lateinit var swConfirm: MaterialSwitch
     private lateinit var dropdownConnectOnLaunch: MaterialAutoCompleteTextView
+    private lateinit var tvSshFingerprint: TextView
+    private lateinit var tvSshStorage: TextView
+    private lateinit var btnSshCopy: MaterialButton
+    private lateinit var btnSshShare: MaterialButton
+    private lateinit var btnSshNew: MaterialButton
 
     /** Dropdown entries in display order. Index 0 is "Off" (null). */
     private var choices: List<Connection?> = emptyList()
+
+    /** The loaded key; null while it is being created and after a failed load. */
+    private var sshKey: SshKeys.Info? = null
+
+    /** Keystore work runs here, one call at a time, never on the main thread. */
+    private val keyWorker = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,6 +63,11 @@ class SettingsActivity : AppCompatActivity() {
         swReconnect = findViewById(R.id.sw_reconnect)
         swConfirm = findViewById(R.id.sw_confirm)
         dropdownConnectOnLaunch = findViewById(R.id.dd_connect_on_launch)
+        tvSshFingerprint = findViewById(R.id.tv_ssh_fingerprint)
+        tvSshStorage = findViewById(R.id.tv_ssh_storage)
+        btnSshCopy = findViewById(R.id.btn_ssh_copy)
+        btnSshShare = findViewById(R.id.btn_ssh_share)
+        btnSshNew = findViewById(R.id.btn_ssh_new)
 
         val settings = AppSettingsStore.get(this)
         swFullscreen.isChecked = settings.startFullscreen
@@ -56,7 +83,17 @@ class SettingsActivity : AppCompatActivity() {
         bindSwitch(R.id.row_confirm, swConfirm) { current, value -> current.copy(confirmDisconnect = value) }
 
         setupConnectOnLaunch(settings.connectOnLaunchId)
+        btnSshCopy.setOnClickListener { sshKey?.let { copyPublicKey(it) } }
+        btnSshShare.setOnClickListener { sshKey?.let { sharePublicKey(it) } }
+        btnSshNew.setOnClickListener { confirmNewKey() }
         findViewById<MaterialButton>(R.id.btn_done).setOnClickListener { finish() }
+        loadSshKey(regenerate = false)
+    }
+
+    override fun onDestroy() {
+        // shutdown, not shutdownNow: an interrupted Keystore call could leave the key half-created.
+        keyWorker.shutdown()
+        super.onDestroy()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -109,6 +146,67 @@ class SettingsActivity : AppCompatActivity() {
                 false
             }
         }
+    }
+
+    /** Loads the key, or replaces it when [regenerate] is set. The result lands on the main thread. */
+    private fun loadSshKey(regenerate: Boolean) {
+        sshKey = null
+        tvSshFingerprint.setText(R.string.settings_ssh_creating)
+        tvSshStorage.visibility = View.GONE
+        setSshButtonsEnabled(false)
+        keyWorker.execute {
+            val outcome = runCatching { if (regenerate) SshKeys.regenerate() else SshKeys.info() }
+            runOnUiThread { if (!isDestroyed) showSshKey(outcome) }
+        }
+    }
+
+    private fun showSshKey(outcome: Result<SshKeys.Info>) {
+        outcome.onSuccess { info ->
+            sshKey = info
+            tvSshFingerprint.text = info.fingerprint
+            tvSshStorage.setText(storageRes(info.storage))
+            tvSshStorage.visibility = View.VISIBLE
+            setSshButtonsEnabled(true)
+        }.onFailure { error ->
+            // The class name only: no stack traces in the UI.
+            tvSshFingerprint.text = getString(R.string.settings_ssh_unavailable, error.javaClass.simpleName)
+            tvSshStorage.visibility = View.GONE
+            setSshButtonsEnabled(false)
+        }
+    }
+
+    private fun storageRes(storage: String): Int = when (storage) {
+        "StrongBox" -> R.string.settings_ssh_storage_strongbox
+        "TEE" -> R.string.settings_ssh_storage_tee
+        else -> R.string.settings_ssh_storage_software
+    }
+
+    private fun setSshButtonsEnabled(enabled: Boolean) {
+        btnSshCopy.isEnabled = enabled
+        btnSshShare.isEnabled = enabled
+        btnSshNew.isEnabled = enabled
+    }
+
+    private fun copyPublicKey(key: SshKeys.Info) {
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.settings_ssh_clip_label), key.publicKeyLine))
+        Toast.makeText(this, R.string.settings_ssh_copied, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun sharePublicKey(key: SshKeys.Info) {
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, key.publicKeyLine)
+        startActivity(Intent.createChooser(send, getString(R.string.settings_ssh_share_title)))
+    }
+
+    private fun confirmNewKey() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_ssh_new_title)
+            .setMessage(R.string.settings_ssh_new_message)
+            .setNegativeButton(R.string.common_cancel, null)
+            .setPositiveButton(R.string.settings_ssh_new_confirm) { _, _ -> loadSshKey(regenerate = true) }
+            .show()
     }
 
     private fun update(change: (AppSettings) -> AppSettings) {
