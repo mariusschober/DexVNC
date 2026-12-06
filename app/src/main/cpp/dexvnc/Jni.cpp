@@ -2,6 +2,7 @@
 // (hard rule §1.5) and never let a C++ exception cross into the JVM.
 #include <android/native_window_jni.h>
 #include <jni.h>
+#include <unistd.h>
 
 #include <cstring>
 #include <memory>
@@ -265,8 +266,12 @@ JNIEXPORT void JNICALL FN(nativeDestroy)(JNIEnv* env, jobject, jlong h) {
 
 JNIEXPORT void JNICALL FN(nativeConnect)(JNIEnv* env, jobject thiz, jlong h, jstring host, jint port,
                                          jstring password, jbyteArray obfuscated, jboolean viewOnly,
-                                         jboolean autoSelect, jint quality, jint compress, jboolean shared) {
-    if (!h) return;
+                                         jboolean autoSelect, jint quality, jint compress, jboolean shared,
+                                         jint fd) {
+    if (!h) {
+        if (fd >= 0) close(fd);
+        return;
+    }
     guarded("connect", [&] {
         dexvnc::ConnectParams p;
         p.host = toUtf8(env, host);
@@ -292,6 +297,7 @@ JNIEXPORT void JNICALL FN(nativeConnect)(JNIEnv* env, jobject thiz, jlong h, jst
         p.quality = quality;
         p.compress = compress;
         p.shared = shared;
+        p.fd = fd;
         H(h)->session->connect(std::move(p));
     });
 }
