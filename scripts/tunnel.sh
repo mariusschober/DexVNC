@@ -69,21 +69,24 @@ cmd_agent() {
     # ClearAllForwardings drops every forward from ~/.ssh/config (and the command
     # line), so a LocalForward on the alias cannot collide with ours. The one
     # forward we need is then added through the control socket.
-    # A session (sleep) instead of -N: sshd sets TCP_NODELAY only when a session
-    # starts. With -N, Nagle stays on server->client and small replies wait for
-    # the previous segment's ACK (about +1 RTT while updates stream).
     # -f forks after login and the child keeps the stdout/stderr it inherited,
     # so `tunnel.sh agent | tee` would never see EOF. ssh writes to a log instead.
     tunnel_log="${SSH_CONTROL_SOCKET%.sock}.log"
     : >"$tunnel_log"
-    ssh -f -M -S "$SSH_CONTROL_SOCKET" -E "$tunnel_log" \
+    ssh -f -N -M -S "$SSH_CONTROL_SOCKET" -E "$tunnel_log" \
       -o ClearAllForwardings=yes \
-      -o RequestTTY=no \
       -o ServerAliveInterval=15 \
       -o BatchMode=yes \
       -o ConnectTimeout=10 \
-      "$SSH_ALIAS_AGENT_DESKTOP" 'exec sleep 2147483647' </dev/null >/dev/null 2>>"$tunnel_log" \
+      "$SSH_ALIAS_AGENT_DESKTOP" </dev/null >/dev/null 2>>"$tunnel_log" \
       || die "SSH tunnel failed (see $tunnel_log). Check that Tailscale is up on this Mac and that ssh reaches $SSH_ALIAS_AGENT_DESKTOP."
+    # sshd sets TCP_NODELAY on a connection only when a session starts on it. With
+    # -N alone, Nagle stays on server->client and small replies wait for the
+    # previous segment's ACK (about +1 RTT while updates stream). One short command
+    # over the master is enough, and unlike a long-running one (sleep) it leaves no
+    # process behind on the server when the tunnel closes.
+    ssh -S "$SSH_CONTROL_SOCKET" "$SSH_ALIAS_AGENT_DESKTOP" true </dev/null >/dev/null 2>>"$tunnel_log" \
+      || warn "could not start the no-delay session; the tunnel works, about one RTT slower"
     ssh -S "$SSH_CONTROL_SOCKET" -O forward \
       -L "$LOCAL_PORT_AGENT_DESKTOP:127.0.0.1:$AGENT_REMOTE_PORT" \
       "$SSH_ALIAS_AGENT_DESKTOP" >/dev/null \
