@@ -20,6 +20,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.mariusschober.dexvnc.BuildConfig
 import io.github.mariusschober.dexvnc.R
 import io.github.mariusschober.dexvnc.data.AppSettingsStore
@@ -32,6 +33,9 @@ import io.github.mariusschober.dexvnc.input.PointerTranslator
 import io.github.mariusschober.dexvnc.net.WifiLowLatency
 import io.github.mariusschober.dexvnc.session.NativeSession
 import io.github.mariusschober.dexvnc.session.SessionService
+import io.github.mariusschober.dexvnc.ssh.SshTunnel
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
  * The remote desktop window (docs/ARCHITECTURE.md §4–§6). Owns one
@@ -45,6 +49,7 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
     /** Where to connect; the password stays in memory only for reconnects. */
     private data class Target(
         val name: String,
+        /** With [ssh]: the VNC server as seen from the SSH server, e.g. 127.0.0.1. */
         val host: String,
         val port: Int,
         val password: String?,
@@ -52,6 +57,9 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         val options: NativeSession.Options,
         val remoteResize: Boolean,
         val captureKeyboard: Boolean,
+        /** The saved connection, 0 for a debug target: where a newly trusted host key goes. */
+        val connectionId: Long = 0,
+        val ssh: SshTunnel.Params? = null,
     )
 
     private val main = Handler(Looper.getMainLooper())
@@ -67,6 +75,13 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
     private lateinit var fullscreen: FullscreenController
 
     private var session: NativeSession? = null
+    private var tunnel: SshTunnel? = null
+    /** Bumped by every teardown: a tunnel that opens after its attempt was abandoned is closed. */
+    private var attempt = 0
+    /** Opens tunnels one at a time, off the main thread (network and Keystore signing). */
+    private val sshExecutor: ExecutorService = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "DexVNC-ssh").apply { isDaemon = true }
+    }
     private var target: Target? = null
     private var state = 0
     private var everConnected = false
@@ -185,6 +200,7 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         main.removeCallbacksAndMessages(null)
         SessionService.disconnectHandler = null
         teardownSession()
+        sshExecutor.shutdown()
         SessionService.stop(this)
         super.onDestroy()
     }
@@ -252,7 +268,8 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
             return Target(
                 name = c.name, host = c.host, port = c.port, password = c.password, obfuscatedPassword = null,
                 options = NativeSession.Options(viewOnly = c.viewOnly, autoSelect = c.autoSelect, qualityLevel = c.qualityLevel),
-                remoteResize = c.remoteResize, captureKeyboard = c.captureKeyboard,
+                remoteResize = c.remoteResize, captureKeyboard = c.captureKeyboard, connectionId = c.id,
+                ssh = if (c.sshEnabled) SshTunnel.Params(c.sshHost, c.sshPort, c.sshUser, c.sshHostKey, c.host, c.port) else null,
             )
         }
         // Debug builds only: direct connection for the scripted dev loop (scripts/deploy.sh).
@@ -260,9 +277,15 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
             val host = intent.getStringExtra(EXTRA_HOST) ?: return null
             val port = intent.getIntExtra(EXTRA_PORT, 5900)
             val obf = intent.getStringExtra(EXTRA_PASSWORD_OBF_HEX)?.let(::hexToBytes)
+            val ssh = intent.getStringExtra(EXTRA_SSH_HOST)?.let { sshHost ->
+                SshTunnel.Params(
+                    sshHost, intent.getIntExtra(EXTRA_SSH_PORT, 22), intent.getStringExtra(EXTRA_SSH_USER).orEmpty(),
+                    intent.getStringExtra(EXTRA_SSH_HOSTKEY).orEmpty(), host, port,
+                )
+            }
             return Target(
                 name = "$host:$port", host = host, port = port, password = null, obfuscatedPassword = obf,
-                options = NativeSession.Options(), remoteResize = true, captureKeyboard = true,
+                options = NativeSession.Options(), remoteResize = true, captureKeyboard = true, ssh = ssh,
             )
         }
         return null
@@ -273,14 +296,42 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         main.removeCallbacks(reconnect)
         teardownSession()
         userDisconnect = false
+        val ssh = t.ssh
+        if (ssh == null) {
+            startNative(t, -1)
+            return
+        }
+        showStatus(getString(R.string.viewer_ssh_connecting, ssh.host))
+        val mine = attempt
+        sshExecutor.execute {
+            val result = runCatching { SshTunnel.open(ssh) }
+            main.post {
+                val opened = result.getOrNull()
+                if (mine != attempt || isDestroyed) {
+                    opened?.let(::closeInBackground)
+                } else if (opened != null) {
+                    tunnel = opened
+                    startNative(t, opened.takeNativeFd())
+                } else {
+                    onTunnelFailed(t, ssh, result.exceptionOrNull())
+                }
+            }
+        }
+    }
+
+    /** [tunnelFd] >= 0: RFB runs over the SSH tunnel's socket, which the native session then owns. */
+    private fun startNative(t: Target, tunnelFd: Int) {
         val s = NativeSession(this)
         session = s
         desktop.holder.surface?.takeIf { it.isValid }?.let { s.setSurface(it) }
         showStatus(getString(R.string.viewer_connecting, t.name))
-        s.connect(t.host, t.port, t.password, t.obfuscatedPassword, t.options)
+        s.connect(t.host, t.port, t.password, t.obfuscatedPassword, t.options, tunnelFd)
     }
 
     private fun teardownSession() {
+        attempt++
+        tunnel?.let(::closeInBackground)
+        tunnel = null
         val s = session ?: return
         session = null
         capture.disable()
@@ -289,6 +340,49 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         s.disconnect()
         s.destroy()
         state = 0
+    }
+
+    /** JSch writes a channel close on disconnect: network I/O, not allowed on the main thread. */
+    private fun closeInBackground(t: SshTunnel) {
+        Thread({ t.close() }, "DexVNC-ssh-close").apply { isDaemon = true }.start()
+    }
+
+    private fun onTunnelFailed(t: Target, ssh: SshTunnel.Params, e: Throwable?) {
+        Log.w(TAG, "SSH tunnel failed: $e")
+        when (e) {
+            // Not retried automatically: each needs a decision or a fix on the server.
+            is SshTunnel.Failure.UnknownHostKey -> askTrust(t, ssh, e.fingerprint)
+            is SshTunnel.Failure.HostKeyChanged ->
+                showStatus(getString(R.string.viewer_ssh_host_changed, ssh.host, e.expected, e.actual))
+            is SshTunnel.Failure.AuthRejected -> showStatus(getString(R.string.viewer_ssh_auth_rejected, ssh.user))
+            is SshTunnel.Failure.ForwardRefused ->
+                showStatus(getString(R.string.viewer_ssh_forward_refused, "${t.host}:${t.port}"))
+            else -> connectionLost(getString(R.string.viewer_ssh_failed, e?.message ?: e?.javaClass?.simpleName.orEmpty()))
+        }
+    }
+
+    /**
+     * Trust on first use: show the presented fingerprint and pin it only on an explicit
+     * yes. The pin goes to the saved connection, so later connects check it silently.
+     */
+    private fun askTrust(t: Target, ssh: SshTunnel.Params, fingerprint: String) {
+        showStatus(getString(R.string.viewer_ssh_connecting, ssh.host))
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.viewer_ssh_trust_title)
+            .setMessage(getString(R.string.viewer_ssh_trust_message, "${ssh.user}@${ssh.host}:${ssh.port}", fingerprint))
+            .setPositiveButton(R.string.viewer_ssh_trust_ok) { _, _ ->
+                if (t.connectionId != 0L) {
+                    val store = ConnectionStores.get(this)
+                    store.get(t.connectionId)?.let { store.save(it.copy(sshHostKey = fingerprint)) }
+                }
+                if (target === t) {
+                    target = t.copy(ssh = ssh.copy(pinnedHostKey = fingerprint))
+                    connect()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> showStatus(getString(R.string.viewer_ssh_trust_cancelled)) }
+            .setOnCancelListener { showStatus(getString(R.string.viewer_ssh_trust_cancelled)) }
+            .show()
     }
 
     override fun onState(state: Int, message: String?) {
@@ -322,16 +416,21 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
             NativeSession.STATE_DISCONNECTED, NativeSession.STATE_ERROR -> {
                 endSession()
                 if (userDisconnect) return
-                val settings = AppSettingsStore.get(this)
-                if (settings.autoReconnect && everConnected && reconnectAttempt < MAX_RECONNECTS) {
-                    val delay = RECONNECT_BASE_MS shl reconnectAttempt
-                    reconnectAttempt++
-                    showStatus(getString(R.string.viewer_reconnecting, message ?: getString(R.string.viewer_connection_lost), delay / 1000))
-                    main.postDelayed(reconnect, delay)
-                } else {
-                    showStatus(getString(R.string.viewer_disconnected, message ?: getString(R.string.viewer_connection_lost)))
-                }
+                connectionLost(message)
             }
+        }
+    }
+
+    /** Lost or could not reach the server: back off and retry if the user wants that. */
+    private fun connectionLost(message: String?) {
+        val settings = AppSettingsStore.get(this)
+        if (settings.autoReconnect && everConnected && reconnectAttempt < MAX_RECONNECTS) {
+            val delay = RECONNECT_BASE_MS shl reconnectAttempt
+            reconnectAttempt++
+            showStatus(getString(R.string.viewer_reconnecting, message ?: getString(R.string.viewer_connection_lost), delay / 1000))
+            main.postDelayed(reconnect, delay)
+        } else {
+            showStatus(getString(R.string.viewer_disconnected, message ?: getString(R.string.viewer_connection_lost)))
         }
     }
 
@@ -438,6 +537,12 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         const val EXTRA_HOST = "host"
         const val EXTRA_PORT = "port"
         const val EXTRA_PASSWORD_OBF_HEX = "password_obf_hex"
+        /** Debug builds only: reach [EXTRA_HOST]:[EXTRA_PORT] through SSH (host as seen from the SSH server). */
+        const val EXTRA_SSH_HOST = "ssh_host"
+        const val EXTRA_SSH_PORT = "ssh_port"
+        const val EXTRA_SSH_USER = "ssh_user"
+        /** "SHA256:…"; empty or absent: the viewer asks to trust the presented key. */
+        const val EXTRA_SSH_HOSTKEY = "ssh_hostkey"
 
         fun start(from: Activity, connectionId: Long) =
             start(from, Bundle().apply { putLong(EXTRA_CONNECTION_ID, connectionId) })

@@ -25,6 +25,7 @@ import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * One SSH connection carrying one VNC stream, like `ssh -L` on the Mac but without a local
@@ -38,13 +39,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   connection (`ssh -N`) keeps Nagle on at the server and costs about one RTT.
  * - AES-GCM (hardware AES on ARMv8), no compression (VNC data is already compressed).
  *
- * [open] blocks (network + Keystore signing): call it on a worker thread.
+ * [open] and [close] block (network, Keystore signing): call them off the main thread.
  */
 class SshTunnel private constructor(
     private val session: Session,
     private val appEnd: FileDescriptor,
-    /** The native session's end of the socketpair. Ownership passes to whoever takes it. */
-    val nativeFd: Int,
+    nativeFd: Int,
 ) : Closeable {
 
     data class Params(
@@ -72,6 +72,14 @@ class SshTunnel private constructor(
     }
 
     private val closed = AtomicBoolean(false)
+    private val nativeFd = AtomicInteger(nativeFd)
+
+    /**
+     * The native session's end of the socketpair, handed out once: the caller owns it from
+     * then on (NativeSession.connect closes it in every case). -1 when already taken.
+     * Not taken by the time of [close], it is closed there.
+     */
+    fun takeNativeFd(): Int = nativeFd.getAndSet(-1)
 
     val isConnected: Boolean get() = session.isConnected
 
@@ -81,6 +89,8 @@ class SshTunnel private constructor(
         runCatching { Os.shutdown(appEnd, OsConstants.SHUT_RDWR) }
         runCatching { session.disconnect() }
         runCatching { Os.close(appEnd) }
+        val fd = nativeFd.getAndSet(-1)
+        if (fd >= 0) runCatching { ParcelFileDescriptor.adoptFd(fd).close() }
     }
 
     companion object {
