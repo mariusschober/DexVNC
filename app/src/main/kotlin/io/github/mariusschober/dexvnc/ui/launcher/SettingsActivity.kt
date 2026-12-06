@@ -164,21 +164,26 @@ class SettingsActivity : AppCompatActivity() {
         outcome.onSuccess { info ->
             sshKey = info
             tvSshFingerprint.text = info.fingerprint
-            tvSshStorage.setText(storageRes(info.storage))
-            tvSshStorage.visibility = View.VISIBLE
+            // "unknown": the Keystore did not say; better no line than a wrong one.
+            val storage = storageRes(info.storage)
+            if (storage != null) tvSshStorage.setText(storage)
+            tvSshStorage.visibility = if (storage != null) View.VISIBLE else View.GONE
             setSshButtonsEnabled(true)
         }.onFailure { error ->
             // The class name only: no stack traces in the UI.
             tvSshFingerprint.text = getString(R.string.settings_ssh_unavailable, error.javaClass.simpleName)
             tvSshStorage.visibility = View.GONE
             setSshButtonsEnabled(false)
+            // A broken key entry is replaced by creating a new one: keep that way out open.
+            btnSshNew.isEnabled = true
         }
     }
 
-    private fun storageRes(storage: String): Int = when (storage) {
+    private fun storageRes(storage: String): Int? = when (storage) {
         "StrongBox" -> R.string.settings_ssh_storage_strongbox
         "TEE" -> R.string.settings_ssh_storage_tee
-        else -> R.string.settings_ssh_storage_software
+        "software" -> R.string.settings_ssh_storage_software
+        else -> null
     }
 
     private fun setSshButtonsEnabled(enabled: Boolean) {

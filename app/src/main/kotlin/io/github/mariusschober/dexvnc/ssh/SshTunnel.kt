@@ -209,16 +209,15 @@ class SshTunnel private constructor(
         /**
          * sshd enables TCP_NODELAY on its socket only when a session (shell/exec) starts.
          * A command that exits at once is enough: the option stays for the connection, and
-         * no process is left behind on the server (unlike `sleep`).
+         * no process is left behind on the server (unlike `sleep`). With a timeout, JSch
+         * waits for the reply to the exec request, and sshd sets the option before it
+         * replies, so there is no need to wait for `true` to exit; its channel closes by itself.
          */
         private fun setServerNoDelay(session: Session) {
             val exec = session.openChannel("exec") as ChannelExec
             exec.setCommand("true")
             exec.setInputStream(null)
             exec.connect(CONNECT_TIMEOUT_MS)
-            val deadline = System.nanoTime() + 3_000_000_000L
-            while (!exec.isClosed && System.nanoTime() < deadline) Thread.sleep(10)
-            exec.disconnect()
         }
 
         private fun ms(ns: Long) = ns / 1_000_000
