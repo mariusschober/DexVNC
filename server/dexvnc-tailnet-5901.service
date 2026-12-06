@@ -1,0 +1,26 @@
+# Not applied. Requires the owner's explicit approval; agents must not install this.
+#
+# DexVNC milestone S1 (docs/PLAN.md): a tailnet-only listener for the agent
+# desktop. It forwards the Tailscale address to the Xvnc on 127.0.0.1:5901,
+# which stays bound to loopback. Read server/README.md before installing.
+#
+# Fail-closed: until TAILSCALE_IP_PLACEHOLDER is replaced with this VPS's
+# Tailscale IPv4 address, socat cannot bind and the unit does not start.
+# Never change bind= to 0.0.0.0, :: or a public address.
+
+[Unit]
+Description=DexVNC tailnet forwarder to the agent desktop (127.0.0.1:5901)
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/socat TCP-LISTEN:5901,bind=TAILSCALE_IP_PLACEHOLDER,reuseaddr,fork,nodelay TCP:127.0.0.1:5901
+# The Tailscale address can appear after the user manager starts, so retry.
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target
