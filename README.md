@@ -236,7 +236,7 @@ over USB or Wireless debugging.
 
 DexVNC is free software under the [GNU General Public License v3.0 or later](LICENSE). It is
 built on TigerVNC (GPL-2.0-or-later), libjpeg-turbo (IJG, BSD-3-Clause, zlib), pixman (MIT),
-JSch (BSD-3-Clause) and AndroidX and Material Components (Apache-2.0); see
+JSch (BSD-3-Clause) and AndroidX, Material Components and Kotlin (Apache-2.0); see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). This software is based in part on the work of
 the Independent JPEG Group.
 
