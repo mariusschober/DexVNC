@@ -135,6 +135,16 @@ A task is done when its acceptance passes, it is merged to `main`, and CI is gre
 - **M7.2 [H]** Release build (R8), signing config from git-ignored
   `keystore.properties`, version from git tag, README usage docs.
 
+### M8 Design (anyone can use it)
+- **M8.1 [O]** Design system: palette with checked contrast, logo and adaptive
+  icon, line icon set, type scale, components (`docs/design/`).
+- **M8.2 [O]** Home, editor and settings rewritten for people who have never
+  heard of VNC or SSH: plain names first, keycaps for every shortcut.
+- **M8.3 [O]** Viewer status screen: connecting steps, one screen per problem
+  (what happened, why, the one fix), reconnect countdown, SSH trust and key
+  setup inside the viewer, themed dialogs. Problem classification is unit
+  tested against the real message texts.
+
 ## 3. Test protocol (every milestone)
 
 1. `./gradlew :app:assembleDebug testDebugUnitTest` green.

@@ -125,6 +125,32 @@
         <item name="android:tint">?attr/colorOnSurfaceVariant</item>
     </style>
 
+    <!-- Heading above a card. -->
+    <style name="Widget.DexVNC.SectionTitle" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:layout_marginTop">24dp</item>
+        <item name="android:layout_marginBottom">10dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.DexVNC.Section</item>
+    </style>
+    <!-- Between two rows of a card, starting under the text (20 dp padding + 24 dp icon + 18 dp gap). -->
+    <style name="Widget.DexVNC.RowDivider" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:layout_marginStart">62dp</item>
+        <item name="android:background">?attr/colorOutlineVariant</item>
+    </style>
+    <!-- The switch at the end of a row. The row takes focus and clicks, so the whole row lights up. -->
+    <style name="Widget.DexVNC.RowSwitch" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">16dp</item>
+        <item name="android:focusable">false</item>
+        <item name="android:clickable">false</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
     <!-- Toolbar-style icon button (Settings, back, card menu). -->
     <style name="Widget.DexVNC.IconButton" parent="Widget.Material3.Button.IconButton">
         <item name="iconTint">?attr/colorOnSurfaceVariant</item>

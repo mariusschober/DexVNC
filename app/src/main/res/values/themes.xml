@@ -5,6 +5,7 @@
 
     <!-- The app follows the system's light or dark setting (DeX has its own). -->
     <style name="Theme.DexVNC" parent="Platform.DexVNC">
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.DexVNC.Dialog</item>
         <item name="shapeAppearanceCornerSmall">@style/Shape.DexVNC.Small</item>
         <item name="shapeAppearanceCornerMedium">@style/Shape.DexVNC.Medium</item>
         <item name="shapeAppearanceCornerLarge">@style/Shape.DexVNC.Large</item>
@@ -15,6 +16,7 @@
 
     <!-- Viewer: always dark around the remote desktop, no window animations. -->
     <style name="Theme.DexVNC.Viewer" parent="Base.Roles.Dark">
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.DexVNC.Dialog</item>
         <item name="shapeAppearanceCornerSmall">@style/Shape.DexVNC.Small</item>
         <item name="shapeAppearanceCornerMedium">@style/Shape.DexVNC.Medium</item>
         <item name="shapeAppearanceCornerLarge">@style/Shape.DexVNC.Large</item>
@@ -35,5 +37,21 @@
     <style name="Shape.DexVNC.Large" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">20dp</item>
+    </style>
+
+    <!-- Confirmation dialogs: the app's type scale instead of Material's wide-spaced defaults. -->
+    <style name="ThemeOverlay.DexVNC.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="materialAlertDialogTitleTextStyle">@style/MaterialAlertDialog.DexVNC.Title</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/MaterialAlertDialog.DexVNC.Body</item>
+        <!-- A question, not a page: compact even in a full-screen DeX window. -->
+        <item name="android:windowMinWidthMajor">36%</item>
+        <item name="android:windowMinWidthMinor">60%</item>
+    </style>
+    <style name="MaterialAlertDialog.DexVNC.Title" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="android:textAppearance">@style/TextAppearance.DexVNC.Title</item>
+    </style>
+    <style name="MaterialAlertDialog.DexVNC.Body" parent="MaterialAlertDialog.Material3.Body.Text">
+        <item name="android:textAppearance">@style/TextAppearance.DexVNC.Body</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
     </style>
 </resources>

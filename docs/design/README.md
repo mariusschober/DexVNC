@@ -62,6 +62,18 @@ Computers get a stable avatar colour by id (`ConnectionLook.tint`).
   readable in wide DeX windows (forms: 760 dp).
 - **Top bar** (secondary screens): back icon button (`ic_arrow_back`, tooltip "Back (Esc)") +
   `Headline` title, 20 dp padding, same look as the home header.
+- **Status screen** (`viewer/StatusPanel.kt`, `layout/viewer_status.xml`): everything the viewer
+  shows while it is not connected. One centred 600 dp column: the computer's avatar with a badge
+  for what happened (spinner while busy), a title, the address, one paragraph, then optional
+  steps (connecting progress), details boxes (fingerprints, keys) and a note, and at most three
+  buttons: quiet (text), secondary (tonal), primary (filled). Keycaps under the buttons name the
+  key for each one, in the same order. Screens describe a `StatusPanel.Model`; the panel diffs it,
+  so a once-a-second countdown neither restarts animations nor moves focus. Keys act on key-up; a
+  focused button keeps Enter and Space.
+- **Dialogs**: `MaterialAlertDialogBuilder` themed by `ThemeOverlay.DexVNC.Dialog` (our title and
+  body type, 36 % minimum width in landscape). Call `DialogLook.polish(dialog, destructive)` before
+  `show()`: it colours a destructive confirm button with `colorError` and focuses it, so Enter
+  confirms and Esc cancels.
 
 ## Voice
 
@@ -73,3 +85,20 @@ Write for someone who has never heard of VNC or SSH.
 - Short sentences. Name the key: "Press F8", "Enter tries again".
 - Errors say what happened, why it matters, and the one next step.
 - No exclamation marks, no "please", no "successfully".
+
+### When something goes wrong
+
+`viewer/ConnectionProblems.kt` turns the native and SSH messages into a `Problem`; every problem
+has its own copy in `strings_viewer_status.xml`, written to one pattern:
+
+- **Title**: what happened, about the computer by its name ("Screen sharing isn't on",
+  "Office PC isn't answering"). Never an error code.
+- **Message**: why, in one or two sentences, and what to check, in the order a person would
+  check it. Technical words only in brackets after the plain ones ("screen sharing (the VNC
+  server)").
+- **Primary action**: the one fix. When the fix is in the computer's settings, the button opens
+  them, already on the field that needs changing (password problems focus the password).
+- **Details**: the raw message, small and selectable at the bottom, for whoever helps them.
+- Never retry a password by itself; say so, because servers lock out after a few wrong tries.
+- Network drops on a running session reconnect by themselves with a visible countdown
+  ("Trying again in 4 s (attempt 2 of 5)") and an Enter to skip the wait.

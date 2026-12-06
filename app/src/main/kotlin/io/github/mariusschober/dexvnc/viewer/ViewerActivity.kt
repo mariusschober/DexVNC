@@ -2,22 +2,22 @@ package io.github.mariusschober.dexvnc.viewer
 
 import android.app.Activity
 import android.app.ActivityOptions
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.Rect
+import android.net.ConnectivityManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.TextView
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -33,7 +33,15 @@ import io.github.mariusschober.dexvnc.input.PointerTranslator
 import io.github.mariusschober.dexvnc.net.WifiLowLatency
 import io.github.mariusschober.dexvnc.session.NativeSession
 import io.github.mariusschober.dexvnc.session.SessionService
+import io.github.mariusschober.dexvnc.ssh.SshKeys
 import io.github.mariusschober.dexvnc.ssh.SshTunnel
+import io.github.mariusschober.dexvnc.ui.design.ConnectionLook
+import io.github.mariusschober.dexvnc.ui.design.DialogLook
+import io.github.mariusschober.dexvnc.ui.launcher.ConnectionEditActivity
+import io.github.mariusschober.dexvnc.viewer.StatusPanel.Action
+import io.github.mariusschober.dexvnc.viewer.StatusPanel.Key
+import io.github.mariusschober.dexvnc.viewer.StatusPanel.Model
+import io.github.mariusschober.dexvnc.viewer.StatusPanel.Tone
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -49,6 +57,8 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
     /** Where to connect; the password stays in memory only for reconnects. */
     private data class Target(
         val name: String,
+        /** Where it is, in words (ConnectionLook.address): under the name on the status screen and in the F8 menu. */
+        val address: String,
         /** With [ssh]: the VNC server as seen from the SSH server, e.g. 127.0.0.1. */
         val host: String,
         val port: Int,
@@ -62,11 +72,14 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         val ssh: SshTunnel.Params? = null,
     )
 
+    /** The address under the name, unless the name already is the address. */
+    private val Target.subtitle: String get() = address.takeIf { it != name }.orEmpty()
+
     private val main = Handler(Looper.getMainLooper())
     private lateinit var frame: DesktopFrame
     private lateinit var desktop: DesktopView
     private lateinit var overlay: StatsOverlay
-    private lateinit var status: TextView
+    private lateinit var panel: StatusPanel
     private lateinit var keys: KeyTranslator
     private lateinit var pointer: PointerTranslator
     private lateinit var clipboard: ClipboardBridge
@@ -93,6 +106,12 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
     private var availW = 0
     private var availH = 0
     private var backCallbackRegistered = false
+    /** Re-renders a status screen with a countdown once a second; replaced by every new screen. */
+    private var ticker: Runnable? = null
+    /** Key rejected by the SSH server: once copied, "Try again" becomes the main action. */
+    private var keyCopied = false
+    /** elapsedRealtime when a server that said "Too many security failures" accepts one try again. */
+    private var blockedUntil = 0L
 
     private val swallowBack = OnBackInvokedCallback { /* mouse BACK button: sent to the server as XF86Back */ }
     private val sendSize = Runnable {
@@ -136,21 +155,18 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         }
         overlay = StatsOverlay(this).apply { visibility = View.GONE }
         frame.addView(overlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        status = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-            gravity = Gravity.CENTER
-            setPadding(48, 48, 48, 48)
-        }
-        frame.addView(status, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        val statusView = layoutInflater.inflate(R.layout.viewer_status, frame, false)
+        frame.addView(statusView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        panel = StatusPanel(statusView)
         setContentView(frame)
 
         statsVisible = AppSettingsStore.get(this).showStatsOnConnect
-        SessionService.disconnectHandler = { main.post { disconnect() } }
+        // The notification's Disconnect is already a deliberate choice: no confirmation.
+        SessionService.disconnectHandler = { main.post { disconnectNow() } }
 
         val t = resolveTarget(intent)
         if (t == null) {
-            showStatus(getString(R.string.viewer_no_target))
+            showNoTarget()
             return
         }
         startTarget(t)
@@ -168,6 +184,7 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
     /** A new destination: reconnect bookkeeping starts over. Reconnects reuse [connect]. */
     private fun startTarget(t: Target) {
         target = t
+        panel.setComputer(t.name, t.connectionId)
         captureWanted = t.captureKeyboard
         everConnected = false
         reconnectAttempt = 0
@@ -234,19 +251,8 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         }
         // A mouse back button also produces a synthetic KEYCODE_BACK: swallow it.
         if (event.keyCode == KeyEvent.KEYCODE_BACK && event.isFromSource(InputDevice.SOURCE_MOUSE)) return true
-        if (!connected && event.action == KeyEvent.ACTION_UP) {
-            when (event.keyCode) {
-                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> if (target != null) {
-                    reconnectAttempt = 0
-                    connect()
-                    return true
-                }
-                KeyEvent.KEYCODE_ESCAPE -> {
-                    finish()
-                    return true
-                }
-            }
-        }
+        // Not connected: the status screen's keys (Enter, Esc, letters) trigger its buttons.
+        if (!connected && panel.handleKey(event)) return true
         return super.dispatchKeyEvent(event)
     }
 
@@ -266,7 +272,8 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         if (id != 0L) {
             val c = ConnectionStores.get(this).get(id) ?: return null
             return Target(
-                name = c.name, host = c.host, port = c.port, password = c.password, obfuscatedPassword = null,
+                name = c.name, address = ConnectionLook.address(this, c),
+                host = c.host, port = c.port, password = c.password, obfuscatedPassword = null,
                 options = NativeSession.Options(viewOnly = c.viewOnly, autoSelect = c.autoSelect, qualityLevel = c.qualityLevel),
                 remoteResize = c.remoteResize, captureKeyboard = c.captureKeyboard, connectionId = c.id,
                 ssh = if (c.sshEnabled) SshTunnel.Params(c.sshHost, c.sshPort, c.sshUser, c.sshHostKey, c.host, c.port) else null,
@@ -284,7 +291,8 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
                 )
             }
             return Target(
-                name = "$host:$port", host = host, port = port, password = null, obfuscatedPassword = obf,
+                name = "$host:$port", address = ssh?.let { "${it.user}@${it.host}" } ?: "$host:$port",
+                host = host, port = port, password = null, obfuscatedPassword = obf,
                 options = NativeSession.Options(), remoteResize = true, captureKeyboard = true, ssh = ssh,
             )
         }
@@ -301,7 +309,7 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
             startNative(t, -1)
             return
         }
-        showStatus(getString(R.string.viewer_ssh_connecting, ssh.host))
+        showConnecting(Stage.TUNNEL)
         val mine = attempt
         sshExecutor.execute {
             val result = runCatching { SshTunnel.open(ssh) }
@@ -324,12 +332,13 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         val s = NativeSession(this)
         session = s
         desktop.holder.surface?.takeIf { it.isValid }?.let { s.setSurface(it) }
-        showStatus(getString(R.string.viewer_connecting, t.name))
+        showConnecting(Stage.REACH)
         s.connect(t.host, t.port, t.password, t.obfuscatedPassword, t.options, tunnelFd)
     }
 
     private fun teardownSession() {
         attempt++
+        stopTicker()
         tunnel?.let(::closeInBackground)
         tunnel = null
         val s = session ?: return
@@ -351,46 +360,31 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         Log.w(TAG, "SSH tunnel failed: $e")
         when (e) {
             // Not retried automatically: each needs a decision or a fix on the server.
-            is SshTunnel.Failure.UnknownHostKey -> askTrust(t, ssh, e.fingerprint)
-            is SshTunnel.Failure.HostKeyChanged ->
-                showStatus(getString(R.string.viewer_ssh_host_changed, ssh.host, e.expected, e.actual))
-            is SshTunnel.Failure.AuthRejected -> showStatus(getString(R.string.viewer_ssh_auth_rejected, ssh.user))
-            is SshTunnel.Failure.ForwardRefused ->
-                showStatus(getString(R.string.viewer_ssh_forward_refused, "${t.host}:${t.port}"))
-            else -> connectionLost(getString(R.string.viewer_ssh_failed, e?.message ?: e?.javaClass?.simpleName.orEmpty()))
-        }
-    }
-
-    /**
-     * Trust on first use: show the presented fingerprint and pin it only on an explicit
-     * yes. The pin goes to the saved connection, so later connects check it silently.
-     */
-    private fun askTrust(t: Target, ssh: SshTunnel.Params, fingerprint: String) {
-        showStatus(getString(R.string.viewer_ssh_connecting, ssh.host))
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.viewer_ssh_trust_title)
-            .setMessage(getString(R.string.viewer_ssh_trust_message, "${ssh.user}@${ssh.host}:${ssh.port}", fingerprint))
-            .setPositiveButton(R.string.viewer_ssh_trust_ok) { _, _ ->
-                if (t.connectionId != 0L) {
-                    val store = ConnectionStores.get(this)
-                    store.get(t.connectionId)?.let { store.save(it.copy(sshHostKey = fingerprint)) }
-                }
-                if (target === t) {
-                    target = t.copy(ssh = ssh.copy(pinnedHostKey = fingerprint))
-                    connect()
+            is SshTunnel.Failure.UnknownHostKey -> showTrust(t, ssh, e.fingerprint)
+            is SshTunnel.Failure.HostKeyChanged -> showHostKeyChanged(ssh, e.expected, e.actual)
+            is SshTunnel.Failure.AuthRejected -> {
+                keyCopied = false
+                showKeyRejected(ssh)
+            }
+            is SshTunnel.Failure.ForwardRefused -> showForwardRefused(t, ssh, e)
+            else -> {
+                val raw = e?.cause?.message ?: e?.message ?: e?.javaClass?.simpleName.orEmpty()
+                val problem = if (isOffline()) Problem.OFFLINE else ConnectionProblems.classifySsh(e)
+                if (everConnected && problem != Problem.NOT_FOUND) {
+                    connectionLost(Problem.DROPPED, raw)
+                } else {
+                    showProblem(problem, raw, ssh)
                 }
             }
-            .setNegativeButton(android.R.string.cancel) { _, _ -> showStatus(getString(R.string.viewer_ssh_trust_cancelled)) }
-            .setOnCancelListener { showStatus(getString(R.string.viewer_ssh_trust_cancelled)) }
-            .show()
+        }
     }
 
     override fun onState(state: Int, message: String?) {
         this.state = state
         val t = target
         when (state) {
-            NativeSession.STATE_CONNECTING -> showStatus(getString(R.string.viewer_connecting, t?.name ?: ""))
-            NativeSession.STATE_AUTHENTICATING -> showStatus(getString(R.string.viewer_authenticating))
+            NativeSession.STATE_CONNECTING -> showConnecting(Stage.REACH)
+            NativeSession.STATE_AUTHENTICATING -> showConnecting(Stage.SIGN_IN)
             NativeSession.STATE_CONNECTED -> {
                 // Only the first connect of a target: a reconnect keeps whatever the user chose with F8.
                 val firstConnect = !everConnected
@@ -399,7 +393,8 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
                     fullscreen.enter()
                 }
                 reconnectAttempt = 0
-                hideStatus()
+                stopTicker()
+                panel.hide()
                 registerBack()
                 desktop.requestFocus()
                 if (captureWanted && hasWindowFocus()) capture.enable()
@@ -410,27 +405,31 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
             NativeSession.STATE_AUTH_FAILED -> {
                 // Never retry automatically: repeated failures blacklist the client address.
                 endSession()
-                val blocked = message?.contains("Too many security failures") == true
-                showStatus(if (blocked) getString(R.string.viewer_blocked) else getString(R.string.viewer_auth_failed, message ?: ""))
+                val problem = ConnectionProblems.classifyAuth(message)
+                if (problem == Problem.BLOCKED) blockedUntil = SystemClock.elapsedRealtime() + BLOCKED_WAIT_MS
+                showProblem(problem, message, null)
             }
             NativeSession.STATE_DISCONNECTED, NativeSession.STATE_ERROR -> {
                 endSession()
                 if (userDisconnect) return
-                connectionLost(message)
+                val problem = if (isOffline()) Problem.OFFLINE else ConnectionProblems.classify(message, everConnected)
+                connectionLost(problem, message)
             }
         }
     }
 
     /** Lost or could not reach the server: back off and retry if the user wants that. */
-    private fun connectionLost(message: String?) {
+    private fun connectionLost(problem: Problem, message: String?) {
         val settings = AppSettingsStore.get(this)
-        if (settings.autoReconnect && everConnected && reconnectAttempt < MAX_RECONNECTS) {
+        val retryable = problem !in NOT_RETRIED
+        if (settings.autoReconnect && everConnected && retryable && reconnectAttempt < MAX_RECONNECTS) {
             val delay = RECONNECT_BASE_MS shl reconnectAttempt
             reconnectAttempt++
-            showStatus(getString(R.string.viewer_reconnecting, message ?: getString(R.string.viewer_connection_lost), delay / 1000))
+            val at = SystemClock.elapsedRealtime() + delay
             main.postDelayed(reconnect, delay)
+            startTicker { showReconnecting(problem, message, at) }
         } else {
-            showStatus(getString(R.string.viewer_disconnected, message ?: getString(R.string.viewer_connection_lost)))
+            showProblem(problem, message, target?.ssh)
         }
     }
 
@@ -462,10 +461,421 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         if (statsVisible) overlay.update(stats, capture.mode)
     }
 
+    // ------------------------------------------------------------------ status screen
+
+    /** The stages of connecting, in order; the status screen ticks them off. */
+    private enum class Stage { TUNNEL, REACH, SIGN_IN }
+
+    private fun showConnecting(stage: Stage) {
+        val t = target ?: return
+        stopTicker()
+        val stages = buildList {
+            t.ssh?.let { add(Stage.TUNNEL to getString(R.string.status_step_tunnel, it.host)) }
+            add(Stage.REACH to getString(if (t.ssh != null) R.string.status_step_reach_ssh else R.string.status_step_reach))
+            add(Stage.SIGN_IN to getString(R.string.status_step_sign_in))
+        }
+        val steps = stages.map { (s, label) ->
+            val stepState = when {
+                s.ordinal < stage.ordinal -> StatusPanel.StepState.DONE
+                s == stage -> StatusPanel.StepState.ACTIVE
+                else -> StatusPanel.StepState.PENDING
+            }
+            StatusPanel.Step(label, stepState)
+        }
+        panel.show(
+            Model(
+                tone = Tone.BUSY,
+                title = getString(R.string.status_connecting_title, t.name),
+                subtitle = t.subtitle,
+                steps = steps,
+                quiet = closeAction(R.string.status_cancel),
+            ),
+        )
+        Log.i(TAG, "connecting to ${t.name}: $stage")
+    }
+
+    private fun showProblem(problem: Problem, raw: String?, ssh: SshTunnel.Params?) {
+        val t = target ?: return showNoTarget()
+        Log.i(TAG, "problem $problem: $raw")
+        if (problem == Problem.BLOCKED) {
+            // One try is allowed again once the server's block has passed: count down to it.
+            startTicker {
+                val left = secondsUntil(blockedUntil)
+                val again = if (left > 0) {
+                    Action(getString(R.string.status_try_again_in, left), Key.ENTER, R.drawable.ic_timer, enabled = false) {}
+                } else {
+                    stopTicker()
+                    tryAgainAction(Key.ENTER)
+                }
+                panel.show(problemModel(t, problem, raw, ssh).copy(primary = again, secondary = null))
+            }
+        } else {
+            stopTicker()
+            panel.show(problemModel(t, problem, raw, ssh))
+        }
+    }
+
+    /** Lost while connected: the same explanation, plus a countdown to the next automatic try. */
+    private fun showReconnecting(problem: Problem, raw: String?, at: Long) {
+        val t = target ?: return
+        val base = problemModel(t, problem, raw, t.ssh)
+        val countdown = getString(R.string.status_retrying, secondsUntil(at).coerceAtLeast(1), reconnectAttempt, MAX_RECONNECTS)
+        panel.show(
+            base.copy(
+                tone = Tone.WARNING,
+                message = "${base.message}\n\n$countdown",
+                primary = Action(getString(R.string.status_reconnect_now), Key.ENTER, R.drawable.ic_refresh) {
+                    reconnectAttempt = 0
+                    connect()
+                },
+                secondary = null,
+            ),
+        )
+    }
+
+    /** What went wrong, why, and the one next step (docs/design/README.md, Voice). */
+    private fun problemModel(t: Target, problem: Problem, raw: String?, ssh: SshTunnel.Params?): Model {
+        val name = t.name
+        val technical = raw?.takeIf { it.isNotBlank() }?.let { getString(R.string.status_details, it) }.orEmpty()
+        val close = closeAction()
+        val base = Model(tone = Tone.ERROR, title = name, subtitle = t.subtitle, technical = technical, quiet = close)
+        // The fix is in the computer's settings (Enter edits), or on the computer itself (Enter tries again).
+        val fixFirst = { label: Int ->
+            val password = label == R.string.status_add_password || label == R.string.status_change_password
+            val edit = editAction(Key.ENTER, label, focusPassword = password)
+            if (edit != null) base.copy(primary = edit, secondary = tryAgainAction(Key.R))
+            else base.copy(primary = tryAgainAction(Key.ENTER))
+        }
+        val retryFirst = base.copy(primary = tryAgainAction(Key.ENTER), secondary = editAction(Key.E))
+        val reconnectFirst = base.copy(
+            tone = Tone.WARNING,
+            primary = Action(getString(R.string.status_reconnect_now), Key.ENTER, R.drawable.ic_refresh) { retry() },
+        )
+        return when (problem) {
+            Problem.WRONG_PASSWORD -> if (t.password == null && t.obfuscatedPassword == null) {
+                fixFirst(R.string.status_add_password).copy(
+                    tone = Tone.WARNING, badge = R.drawable.ic_key, technical = "",
+                    title = getString(R.string.status_no_password_title, name),
+                    message = getString(R.string.status_no_password_message),
+                )
+            } else {
+                fixFirst(R.string.status_change_password).copy(
+                    badge = R.drawable.ic_key,
+                    title = getString(R.string.status_password_title),
+                    message = getString(R.string.status_password_message, name),
+                    // "Authentication failed" says nothing the title doesn't; other reasons may help.
+                    technical = if (raw.orEmpty().startsWith("Authentication fail")) "" else technical,
+                )
+            }
+            Problem.BLOCKED -> base.copy(
+                tone = Tone.WARNING, badge = R.drawable.ic_timer,
+                title = getString(R.string.status_blocked_title, name),
+                message = getString(R.string.status_blocked_message),
+            )
+            Problem.UNSUPPORTED_AUTH -> base.copy(
+                badge = R.drawable.ic_lock,
+                title = getString(R.string.status_unsupported_title, name),
+                message = getString(R.string.status_unsupported_message),
+                primary = close, quiet = null,
+            )
+            Problem.NOT_FOUND -> fixFirst(R.string.status_edit).copy(
+                badge = R.drawable.ic_wifi_off,
+                title = getString(R.string.status_not_found_title, name),
+                message = getString(R.string.status_not_found_message, ssh?.host ?: t.host),
+            )
+            Problem.REFUSED -> if (ssh != null) {
+                retryFirst.copy(
+                    badge = R.drawable.ic_tunnel,
+                    title = getString(R.string.status_ssh_refused_title, ssh.host),
+                    message = getString(R.string.status_ssh_refused_message, ssh.port),
+                )
+            } else {
+                retryFirst.copy(
+                    badge = R.drawable.ic_desktop,
+                    title = getString(R.string.status_refused_title),
+                    message = getString(R.string.status_refused_message, name, t.port),
+                )
+            }
+            Problem.NO_ANSWER -> retryFirst.copy(
+                badge = R.drawable.ic_wifi_off,
+                title = getString(R.string.status_no_answer_title, ssh?.host ?: name),
+                message = getString(R.string.status_no_answer_message),
+            )
+            Problem.NOT_VNC -> fixFirst(R.string.status_edit).copy(
+                badge = R.drawable.ic_desktop,
+                title = getString(R.string.status_not_vnc_title),
+                message = getString(R.string.status_not_vnc_message, hostPort(t.host, t.port)),
+            )
+            Problem.HUNG_UP -> retryFirst.copy(
+                tone = Tone.WARNING, badge = R.drawable.ic_desktop,
+                title = getString(R.string.status_hung_up_title, name),
+                message = getString(R.string.status_hung_up_message),
+            )
+            Problem.ENDED -> reconnectFirst.copy(
+                badge = R.drawable.ic_desktop,
+                title = getString(R.string.status_ended_title, name),
+                message = getString(R.string.status_ended_message),
+            )
+            Problem.DROPPED -> reconnectFirst.copy(
+                badge = R.drawable.ic_wifi_off,
+                title = getString(R.string.status_lost_title, name),
+                message = getString(R.string.status_lost_message),
+            )
+            Problem.OFFLINE -> base.copy(
+                tone = Tone.WARNING, badge = R.drawable.ic_wifi_off,
+                title = getString(R.string.status_offline_title),
+                message = getString(R.string.status_offline_message),
+                primary = tryAgainAction(Key.ENTER),
+            )
+            Problem.OTHER -> retryFirst.copy(
+                badge = R.drawable.ic_error,
+                title = if (ssh != null) getString(R.string.status_ssh_failed_title) else getString(R.string.status_failed_title, name),
+                message = getString(R.string.status_failed_message),
+            )
+        }
+    }
+
+    private fun showNoTarget() {
+        stopTicker()
+        panel.setComputer("", 0)
+        panel.show(
+            Model(
+                tone = Tone.INFO, badge = R.drawable.ic_info,
+                title = getString(R.string.status_no_target_title),
+                message = getString(R.string.status_no_target_message),
+                primary = closeAction(),
+            ),
+        )
+    }
+
+    /** Back from the editor with "Save" (not "Save and connect"). */
+    private fun showSaved() {
+        val t = target ?: return
+        stopTicker()
+        panel.show(
+            Model(
+                tone = Tone.INFO, badge = R.drawable.ic_check_circle,
+                title = getString(R.string.status_saved_title),
+                subtitle = t.subtitle,
+                message = getString(R.string.status_saved_message, t.name),
+                primary = Action(getString(R.string.status_connect), Key.ENTER, R.drawable.ic_arrow_forward) { retry() },
+                quiet = closeAction(),
+            ),
+        )
+    }
+
+    /**
+     * Trust on first use: show the presented fingerprint and pin it only on an explicit
+     * yes. The pin goes to the saved connection, so later connects check it silently.
+     */
+    private fun showTrust(t: Target, ssh: SshTunnel.Params, fingerprint: String) {
+        stopTicker()
+        val server = sshLabel(ssh)
+        panel.show(
+            Model(
+                tone = Tone.INFO, badge = R.drawable.ic_shield,
+                title = getString(R.string.status_trust_title),
+                subtitle = "${ssh.user}@$server",
+                message = getString(R.string.status_trust_message, server),
+                details = listOf(
+                    StatusPanel.Detail(getString(R.string.status_trust_fingerprint), fingerprint),
+                    StatusPanel.Detail(getString(R.string.status_trust_command), getString(R.string.status_trust_command_value)),
+                ),
+                note = getString(R.string.status_trust_note),
+                primary = Action(getString(R.string.status_trust), Key.ENTER, R.drawable.ic_shield) { trust(t, ssh, fingerprint) },
+                quiet = Action(getString(R.string.status_cancel), Key.ESC) { showUntrusted() },
+            ),
+        )
+    }
+
+    private fun trust(t: Target, ssh: SshTunnel.Params, fingerprint: String) {
+        if (t.connectionId != 0L) {
+            val store = ConnectionStores.get(this)
+            store.get(t.connectionId)?.let { store.save(it.copy(sshHostKey = fingerprint)) }
+        }
+        if (target === t) {
+            target = t.copy(ssh = ssh.copy(pinnedHostKey = fingerprint))
+            connect()
+        }
+    }
+
+    private fun showUntrusted() {
+        panel.show(
+            Model(
+                tone = Tone.INFO, badge = R.drawable.ic_shield,
+                title = getString(R.string.status_untrusted_title),
+                subtitle = target?.subtitle.orEmpty(),
+                message = getString(R.string.status_untrusted_message),
+                primary = Action(getString(R.string.status_check_again), Key.ENTER, R.drawable.ic_refresh) { connect() },
+                quiet = closeAction(),
+            ),
+        )
+    }
+
+    private fun showHostKeyChanged(ssh: SshTunnel.Params, expected: String, actual: String) {
+        stopTicker()
+        panel.show(
+            Model(
+                tone = Tone.ERROR, badge = R.drawable.ic_shield,
+                title = getString(R.string.status_changed_title),
+                subtitle = "${ssh.user}@${sshLabel(ssh)}",
+                message = getString(R.string.status_changed_message, ssh.host),
+                details = listOf(
+                    StatusPanel.Detail(getString(R.string.status_changed_before), expected),
+                    StatusPanel.Detail(getString(R.string.status_changed_now), actual),
+                ),
+                note = getString(R.string.status_changed_note),
+                // Closing is the safe answer, so it is the main one; there is no "connect anyway".
+                primary = closeAction(),
+                secondary = editAction(Key.E),
+            ),
+        )
+    }
+
+    private fun showKeyRejected(ssh: SshTunnel.Params) {
+        stopTicker()
+        val copy = Action(getString(R.string.status_copy_key), if (keyCopied) Key.C else Key.ENTER, R.drawable.ic_copy) {
+            copyPhoneKey(ssh)
+        }
+        val again = tryAgainAction(if (keyCopied) Key.ENTER else Key.R)
+        panel.show(
+            Model(
+                tone = Tone.WARNING, badge = R.drawable.ic_key,
+                title = getString(R.string.status_key_title),
+                subtitle = "${ssh.user}@${sshLabel(ssh)}",
+                message = getString(R.string.status_key_message, ssh.host, ssh.user),
+                note = if (keyCopied) getString(R.string.status_key_copied) else "",
+                primary = if (keyCopied) again else copy,
+                secondary = if (keyCopied) copy else again,
+                quiet = closeAction(),
+            ),
+        )
+    }
+
+    /** The public half only, the line authorized_keys needs. Keystore I/O: off the main thread. */
+    private fun copyPhoneKey(ssh: SshTunnel.Params) {
+        sshExecutor.execute {
+            val line = runCatching { SshKeys.info().publicKeyLine }.onFailure { Log.w(TAG, "phone key: $it") }.getOrNull()
+            main.post {
+                if (line == null || isDestroyed) return@post
+                getSystemService(ClipboardManager::class.java)
+                    ?.setPrimaryClip(ClipData.newPlainText(getString(R.string.settings_ssh_clip_label), line))
+                keyCopied = true
+                showKeyRejected(ssh)
+            }
+        }
+    }
+
+    private fun showForwardRefused(t: Target, ssh: SshTunnel.Params, e: Throwable) {
+        stopTicker()
+        val raw = e.cause?.message ?: e.message
+        panel.show(
+            Model(
+                tone = Tone.ERROR, badge = R.drawable.ic_tunnel,
+                title = getString(R.string.status_forward_title),
+                subtitle = "${ssh.user}@${sshLabel(ssh)}",
+                message = getString(R.string.status_forward_message, ssh.host, hostPort(t.host, t.port)),
+                technical = raw?.let { getString(R.string.status_details, it) }.orEmpty(),
+                primary = tryAgainAction(Key.ENTER),
+                secondary = editAction(Key.E),
+                quiet = closeAction(),
+            ),
+        )
+    }
+
+    private fun tryAgainAction(key: Key) = Action(getString(R.string.status_try_again), key, R.drawable.ic_refresh) { retry() }
+
+    /** Null for a debug target, which has no saved computer to edit. */
+    private fun editAction(key: Key, label: Int = R.string.status_edit, focusPassword: Boolean = false): Action? =
+        target?.takeIf { it.connectionId != 0L }?.let {
+            Action(getString(label), key, R.drawable.ic_edit) { editComputer(focusPassword) }
+        }
+
+    private fun closeAction(label: Int = R.string.status_close) = Action(getString(label), Key.ESC) { finish() }
+
+    /** "192.168.1.20:5901", "[fd00::5]:5901": always with the port, for messages about that port. */
+    private fun hostPort(host: String, port: Int) = (if (host.contains(':')) "[$host]" else host) + ":" + port
+
+    /** "server.example.com", with ":2222" only when it isn't the usual port. */
+    private fun sshLabel(ssh: SshTunnel.Params) = if (ssh.port == 22) ssh.host else "${ssh.host}:${ssh.port}"
+
+    /** A manual try: picks up whatever the editor changed meanwhile (password, address, key pin). */
+    private fun retry() {
+        val t = target ?: return
+        if (t.connectionId != 0L) {
+            val fresh = resolveTarget(Intent().putExtra(EXTRA_CONNECTION_ID, t.connectionId)) ?: return showNoTarget()
+            target = fresh
+            panel.setComputer(fresh.name, fresh.connectionId)
+        }
+        reconnectAttempt = 0
+        connect()
+    }
+
+    private fun editComputer(focusPassword: Boolean = false) {
+        val id = target?.connectionId?.takeIf { it != 0L } ?: return
+        // Opens inside this window's task and comes back here (onActivityResult).
+        @Suppress("DEPRECATION")
+        startActivityForResult(
+            Intent(this, ConnectionEditActivity::class.java)
+                .putExtra(ConnectionEditActivity.EXTRA_CONNECTION_ID, id)
+                .putExtra(ConnectionEditActivity.EXTRA_FOCUS_PASSWORD, focusPassword),
+            REQUEST_EDIT,
+        )
+    }
+
+    @Deprecated("Activity result API needs ComponentActivity; the viewer is a plain Activity.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_EDIT || resultCode != RESULT_OK || state == NativeSession.STATE_CONNECTED) return
+        if (data?.getBooleanExtra(ConnectionEditActivity.RESULT_CONNECT, false) == true) {
+            retry()
+        } else {
+            val t = target ?: return
+            target = resolveTarget(Intent().putExtra(EXTRA_CONNECTION_ID, t.connectionId)) ?: return showNoTarget()
+            target?.let { panel.setComputer(it.name, it.connectionId) }
+            showSaved()
+        }
+    }
+
+    private fun isOffline(): Boolean = getSystemService(ConnectivityManager::class.java)?.activeNetwork == null
+
+    private fun secondsUntil(elapsedRealtime: Long): Int =
+        ((elapsedRealtime - SystemClock.elapsedRealtime() + 999) / 1000).toInt().coerceAtLeast(0)
+
+    /** Runs [render] now and once a second until [stopTicker] or the next [startTicker]. */
+    private fun startTicker(render: () -> Unit) {
+        stopTicker()
+        val tick = object : Runnable {
+            override fun run() {
+                if (ticker !== this) return
+                render()
+                if (ticker === this) main.postDelayed(this, 1000)
+            }
+        }
+        ticker = tick
+        tick.run()
+    }
+
+    private fun stopTicker() {
+        ticker?.let(main::removeCallbacks)
+        ticker = null
+    }
+
     // ------------------------------------------------------------------ F8 menu
 
     private fun showMenu() {
-        ViewerMenu.show(this, ViewerMenuState(fullscreen.isFullscreen, capture.active, capture.mode, statsVisible), this)
+        val t = target
+        ViewerMenu.show(
+            this,
+            ViewerMenuState(
+                fullscreen.isFullscreen, capture.active, capture.mode, statsVisible,
+                title = t?.name.orEmpty(),
+                subtitle = t?.subtitle?.takeIf { it.isNotEmpty() }?.let { getString(R.string.viewer_menu_connected_to, it) }
+                    ?: getString(R.string.viewer_menu_connected),
+            ),
+            this,
+        )
     }
 
     override fun toggleFullscreen() = fullscreen.toggle()
@@ -493,7 +903,20 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         session?.refreshFull()
     }
 
+    /** From the F8 menu: asks first when Settings says so. */
     override fun disconnect() {
+        if (!AppSettingsStore.get(this).confirmDisconnect) return disconnectNow()
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.status_disconnect_title, target?.name.orEmpty()))
+            .setMessage(R.string.status_disconnect_message)
+            .setPositiveButton(R.string.status_disconnect_confirm) { _, _ -> disconnectNow() }
+            .setNegativeButton(R.string.common_cancel, null)
+            .create()
+        DialogLook.polish(dialog, destructive = true)
+        dialog.show()
+    }
+
+    private fun disconnectNow() {
         userDisconnect = true
         teardownSession()
         finish()
@@ -513,21 +936,16 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         backCallbackRegistered = false
     }
 
-    private fun showStatus(text: String) {
-        status.text = text
-        status.visibility = View.VISIBLE
-        Log.i(TAG, text)
-    }
-
-    private fun hideStatus() {
-        status.visibility = View.GONE
-    }
-
     companion object {
         private const val TAG = "DexVNC/Viewer"
         private const val RESIZE_DEBOUNCE_MS = 200L
         private const val RECONNECT_BASE_MS = 1000L
         private const val MAX_RECONNECTS = 5
+        /** Xvnc blocks for 10 s after the fifth failure and doubles that each time: a minute covers the usual case. */
+        private const val BLOCKED_WAIT_MS = 60_000L
+        private const val REQUEST_EDIT = 1
+        /** Lost connections that another automatic try won't fix. */
+        private val NOT_RETRIED = setOf(Problem.NOT_VNC, Problem.UNSUPPORTED_AUTH, Problem.BLOCKED, Problem.WRONG_PASSWORD)
         private const val SYNTHETIC_ID_BASE = 0x40000
         private const val XK_F8 = 0xffc5
 

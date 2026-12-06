@@ -46,6 +46,7 @@ class SessionService : Service() {
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.session_connected, name))
+            .setContentText(getString(R.string.session_tap))
             .setOngoing(true)
             .setContentIntent(open)
             .addAction(Notification.Action.Builder(null, getString(R.string.session_disconnect), stop).build())

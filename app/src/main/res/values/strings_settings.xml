@@ -1,35 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Settings</string>
-    <string name="settings_fullscreen_title">Open sessions full screen</string>
-    <string name="settings_fullscreen_help">Fills the whole monitor and hides the DeX taskbar. F8 → Exit fullscreen returns to a window.</string>
-    <string name="settings_stats_title">Show performance overlay on connect</string>
-    <string name="settings_stats_help">Opens the stats overlay when a session starts.</string>
-    <string name="settings_wifi_title">Wi-Fi low-latency mode</string>
-    <string name="settings_wifi_help">Holds a low-latency Wi-Fi lock while a viewer is visible.</string>
-    <string name="settings_reconnect_title">Auto-reconnect</string>
-    <string name="settings_reconnect_help">Retries dropped sessions with backoff. Never retries after an authentication failure.</string>
-    <string name="settings_confirm_title">Confirm before disconnect</string>
-    <string name="settings_confirm_help">Asks before closing a live session.</string>
-    <string name="settings_connect_on_launch">Connect on launch</string>
-    <string name="settings_connect_on_launch_help">Opens that connection as soon as DexVNC starts.</string>
-    <string name="settings_connect_off">Off</string>
-    <string name="settings_connection_label">%1$s (%2$s)</string>
-    <string name="settings_ssh_title">This phone\'s SSH key</string>
-    <string name="settings_ssh_creating">Creating key…</string>
-    <string name="settings_ssh_unavailable">SSH key unavailable: %1$s</string>
-    <string name="settings_ssh_storage_strongbox">Stored in secure hardware (StrongBox)</string>
-    <string name="settings_ssh_storage_tee">Stored in secure hardware (TEE)</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_back_tooltip">Back (Esc)</string>
+    <string name="settings_hint_back">Back</string>
+
+    <string name="settings_section_connect">When you connect</string>
+    <string name="settings_section_performance">Speed and display</string>
+    <string name="settings_section_ssh">Secure tunnel (SSH)</string>
+    <string name="settings_section_keys">Keyboard shortcuts</string>
+    <string name="settings_section_about">About</string>
+
+    <string name="settings_fullscreen_title">Open in full screen</string>
+    <string name="settings_fullscreen_help">Uses the whole monitor and hides the DeX taskbar. Press F8, then F, to get a window back.</string>
+    <string name="settings_reconnect_title">Reconnect automatically</string>
+    <string name="settings_reconnect_help">If the connection drops, DexVNC tries again a few times. It never retries a wrong password.</string>
+    <string name="settings_confirm_title">Ask before disconnecting</string>
+    <string name="settings_confirm_help">Confirms when you choose Disconnect in the F8 menu.</string>
+    <string name="settings_launch_title">Open a computer when DexVNC starts</string>
+    <string name="settings_launch_help">Skips the list and connects right away.</string>
+    <string name="settings_launch_field">Computer</string>
+    <string name="settings_launch_off">None: show the list</string>
+    <string name="settings_launch_item">%1$s · %2$s</string>
+
+    <string name="settings_wifi_title">Fast Wi-Fi mode</string>
+    <string name="settings_wifi_help">Keeps Wi-Fi in its low-delay mode while a remote screen is visible. Uses a little more battery.</string>
+    <string name="settings_stats_title">Show connection stats</string>
+    <string name="settings_stats_help">Frame rate, delay and data rate in a corner of the remote screen. Press F8, then S, to show or hide them.</string>
+
+    <string name="settings_ssh_title">This phone\'s key</string>
+    <string name="settings_ssh_help">Servers you reach through a secure tunnel recognise this phone by its key. The private part never leaves the phone\'s secure hardware; you only ever copy the public part.</string>
+    <string name="settings_ssh_fingerprint_label">Fingerprint</string>
+    <string name="settings_ssh_creating">Creating this phone\'s key…</string>
+    <string name="settings_ssh_unavailable">The key couldn\'t be loaded (%1$s). Creating a new key usually fixes this.</string>
+    <string name="settings_ssh_storage_strongbox">Protected by secure hardware (StrongBox)</string>
+    <string name="settings_ssh_storage_tee">Protected by secure hardware (TEE)</string>
     <string name="settings_ssh_storage_software">Stored in software</string>
     <string name="settings_ssh_copy">Copy public key</string>
-    <string name="settings_ssh_copied">Public key copied</string>
-    <string name="settings_ssh_clip_label">DexVNC SSH public key</string>
+    <string name="settings_ssh_copied">Public key copied. Paste it into the server\'s authorized_keys file.</string>
+    <string name="settings_ssh_clip_label">DexVNC public key</string>
     <string name="settings_ssh_share">Share</string>
-    <string name="settings_ssh_share_title">Share public key</string>
+    <string name="settings_ssh_share_title">Share this phone\'s public key</string>
     <string name="settings_ssh_new">Create new key</string>
-    <string name="settings_ssh_new_title">Create a new SSH key?</string>
-    <string name="settings_ssh_new_message">Servers that trust the current key will refuse the new one until you add it again.</string>
-    <string name="settings_ssh_new_confirm">Create key</string>
-    <string name="settings_done">Done (Esc)</string>
-    <string name="settings_about">DexVNC — GPL-3.0 — built on TigerVNC</string>
+    <string name="settings_ssh_new_title">Create a new key?</string>
+    <string name="settings_ssh_new_message">Servers that trust the current key will refuse this phone until you add the new key to them.</string>
+    <string name="settings_ssh_new_confirm">Create new key</string>
+    <string name="settings_ssh_how_title">How to use it</string>
+    <string name="settings_ssh_how_1">1. Copy the public key.</string>
+    <string name="settings_ssh_how_2">2. On the server, add it as a new line to ~/.ssh/authorized_keys of the user you log in as.</string>
+    <string name="settings_ssh_how_3">3. Edit a computer, choose Secure tunnel (SSH), and enter that server and user.</string>
+
+    <string name="settings_keys_list">In the list</string>
+    <string name="settings_keys_session">On a remote screen</string>
+    <string name="settings_key_connect">Connect</string>
+    <string name="settings_key_edit">Edit</string>
+    <string name="settings_key_delete">Delete</string>
+    <string name="settings_key_more">More options</string>
+    <string name="settings_key_add">Add a computer</string>
+    <string name="settings_key_settings">Settings</string>
+    <string name="settings_key_quit">Quit</string>
+    <string name="settings_key_menu">Open the menu</string>
+    <string name="settings_key_fullscreen">Full screen on or off</string>
+    <string name="settings_key_capture">Send all shortcuts to the computer</string>
+    <string name="settings_key_cad">Send Ctrl+Alt+Del</string>
+    <string name="settings_key_disconnect">Disconnect</string>
+
+    <string name="settings_about_title">DexVNC %1$s</string>
+    <string name="settings_about_body">Open source (GPL-3.0), built on TigerVNC.</string>
 </resources>

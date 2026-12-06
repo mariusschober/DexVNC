@@ -1,14 +1,18 @@
 package io.github.mariusschober.dexvnc.ui.launcher
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
@@ -23,20 +27,27 @@ import io.github.mariusschober.dexvnc.data.SshEndpoint
 import io.github.mariusschober.dexvnc.data.SshServerError
 import io.github.mariusschober.dexvnc.data.SshServerResult
 import io.github.mariusschober.dexvnc.data.SshUserError
+import io.github.mariusschober.dexvnc.ssh.SshKeys
+import io.github.mariusschober.dexvnc.ui.design.KeyHint
+import io.github.mariusschober.dexvnc.ui.design.KeyHints
+import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /**
- * Creates or edits one connection. Extra [EXTRA_CONNECTION_ID] (0 or absent means new) selects the entry.
+ * Adds or edits one computer. Extra [EXTRA_CONNECTION_ID] (0 or absent means new) selects the entry.
  *
- * The password field works in three states. Typing replaces the saved password. "Clear saved
+ * Four cards, in the order a newcomer thinks about it: the computer's name; how to reach it
+ * (Direct, or Secure tunnel with the SSH server, user, this phone's key and the server's pinned
+ * identity); the screen-sharing password; picture and control options.
+ *
+ * The password field works in three states. Typing replaces the saved password. "Remove the saved
  * password" removes it and disables the field. Leaving both alone keeps the saved password.
+ * Through SSH the VNC address is the one seen from the SSH server; a different SSH server host
+ * or port drops the pinned server key on save.
  *
- * "Connect through SSH" shows the SSH server and user, and the pinned server key with a Forget
- * button. With SSH on, the VNC address is the one seen from the SSH server. A different SSH
- * server host or port drops the pinned key on save.
- *
- * Keys: Enter moves to the next field (Enter in the password field saves), Ctrl+S saves, Esc cancels.
- * On save the result carries [RESULT_CONNECTION_ID] so the list can focus the entry.
+ * Keys: Enter moves to the next field (Enter in the password field runs the main action),
+ * Ctrl+S saves, Ctrl+Enter saves and connects, Esc cancels. The result carries
+ * [RESULT_CONNECTION_ID] so the list can focus the entry, and [RESULT_CONNECT] for "and connect".
  */
 class ConnectionEditActivity : AppCompatActivity() {
 
@@ -47,8 +58,12 @@ class ConnectionEditActivity : AppCompatActivity() {
     private lateinit var tilPassword: TextInputLayout
     private lateinit var etPassword: TextInputEditText
     private lateinit var cbClearPassword: MaterialCheckBox
-    private lateinit var swSsh: MaterialSwitch
+    private lateinit var tgRoute: MaterialButtonToggleGroup
+    private lateinit var tvRouteHelp: TextView
     private lateinit var sshFields: View
+    private lateinit var sshTrust: View
+    private lateinit var tvPhoneKey: TextView
+    private lateinit var btnCopyKey: MaterialButton
     private lateinit var tilSshServer: TextInputLayout
     private lateinit var etSshServer: TextInputEditText
     private lateinit var tilSshUser: TextInputLayout
@@ -56,7 +71,7 @@ class ConnectionEditActivity : AppCompatActivity() {
     private lateinit var tvSshHostKey: TextView
     private lateinit var btnForgetHostKey: MaterialButton
     private lateinit var swViewOnly: MaterialSwitch
-    private lateinit var swAutoQuality: MaterialSwitch
+    private lateinit var tgQuality: MaterialButtonToggleGroup
     private lateinit var qualityRow: View
     private lateinit var tvQuality: TextView
     private lateinit var sliderQuality: Slider
@@ -68,6 +83,19 @@ class ConnectionEditActivity : AppCompatActivity() {
 
     /** Pinned SSH host key as shown in the form. Forget clears it; saving keeps it unless the SSH server changed. */
     private var hostKeyPin: String = ""
+
+    /** This phone's public key line, once loaded (for "Copy key"). */
+    private var phoneKey: SshKeys.Info? = null
+    private var phoneKeyRequested = false
+
+    /** Keystore work runs here, never on the main thread. */
+    private val keyWorker = Executors.newSingleThreadExecutor()
+
+    private val sshOn: Boolean
+        get() = tgRoute.checkedButtonId == R.id.btn_route_ssh
+
+    private val autoQuality: Boolean
+        get() = tgQuality.checkedButtonId == R.id.btn_quality_auto
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,6 +116,27 @@ class ConnectionEditActivity : AppCompatActivity() {
         }
         populate(existing)
         wireListeners()
+        // A new computer starts with the cursor in the first field, so typing just works.
+        if (savedInstanceState == null) {
+            when {
+                // From the viewer's "Change password": straight to the field (the scroll view follows focus).
+                intent.getBooleanExtra(EXTRA_FOCUS_PASSWORD, false) -> etPassword.requestFocus()
+                existing == null -> etName.requestFocus()
+            }
+        }
+        KeyHints.render(
+            findViewById(R.id.editor_hints),
+            listOf(
+                KeyHint(listOf("Ctrl", "S"), getString(R.string.edit_hint_save)),
+                KeyHint(listOf("Ctrl", "Enter"), getString(R.string.edit_hint_save_connect)),
+                KeyHint("Esc", getString(R.string.edit_hint_cancel)),
+            ),
+        )
+    }
+
+    override fun onDestroy() {
+        keyWorker.shutdown()
+        super.onDestroy()
     }
 
     private fun bindViews() {
@@ -98,8 +147,12 @@ class ConnectionEditActivity : AppCompatActivity() {
         tilPassword = findViewById(R.id.til_password)
         etPassword = findViewById(R.id.et_password)
         cbClearPassword = findViewById(R.id.cb_clear_password)
-        swSsh = findViewById(R.id.sw_ssh)
+        tgRoute = findViewById(R.id.tg_route)
+        tvRouteHelp = findViewById(R.id.tv_route_help)
         sshFields = findViewById(R.id.ssh_fields)
+        sshTrust = findViewById(R.id.ssh_trust)
+        tvPhoneKey = findViewById(R.id.tv_phone_key)
+        btnCopyKey = findViewById(R.id.btn_copy_key)
         tilSshServer = findViewById(R.id.til_ssh_server)
         etSshServer = findViewById(R.id.et_ssh_server)
         tilSshUser = findViewById(R.id.til_ssh_user)
@@ -107,7 +160,7 @@ class ConnectionEditActivity : AppCompatActivity() {
         tvSshHostKey = findViewById(R.id.tv_ssh_hostkey)
         btnForgetHostKey = findViewById(R.id.btn_forget_hostkey)
         swViewOnly = findViewById(R.id.sw_view_only)
-        swAutoQuality = findViewById(R.id.sw_auto_quality)
+        tgQuality = findViewById(R.id.tg_quality)
         qualityRow = findViewById(R.id.quality_row)
         tvQuality = findViewById(R.id.tv_quality)
         sliderQuality = findViewById(R.id.slider_quality)
@@ -117,7 +170,15 @@ class ConnectionEditActivity : AppCompatActivity() {
 
     /** Sets the form from [connection] (or defaults). Runs before listeners are attached. */
     private fun populate(connection: Connection?) {
-        tvTitle.setText(if (connection == null) R.string.edit_title_new else R.string.edit_title_edit)
+        tvTitle.text = if (connection == null) {
+            getString(R.string.edit_title_new)
+        } else {
+            getString(R.string.edit_title_edit, connection.name)
+        }
+        val adding = connection == null
+        findViewById<MaterialButton>(R.id.btn_save).setText(if (adding) R.string.edit_add else R.string.edit_save)
+        findViewById<MaterialButton>(R.id.btn_save_connect)
+            .setText(if (adding) R.string.edit_add_connect else R.string.edit_save_connect)
         val defaults = Connection(name = "", host = "")
         val source = connection ?: defaults
         if (connection != null) {
@@ -126,11 +187,11 @@ class ConnectionEditActivity : AppCompatActivity() {
             cbClearPassword.visibility = if (connection.password != null) View.VISIBLE else View.GONE
         }
         swViewOnly.isChecked = source.viewOnly
-        swAutoQuality.isChecked = source.autoSelect
+        tgQuality.check(if (source.autoSelect) R.id.btn_quality_auto else R.id.btn_quality_custom)
         sliderQuality.value = source.qualityLevel.coerceIn(0, 9).toFloat()
         swRemoteResize.isChecked = source.remoteResize
         swCaptureKeyboard.isChecked = source.captureKeyboard
-        swSsh.isChecked = source.sshEnabled
+        tgRoute.check(if (source.sshEnabled) R.id.btn_route_ssh else R.id.btn_route_direct)
         if (source.sshHost.isNotEmpty()) etSshServer.setText(SshEndpoint.formatServer(source.sshHost, source.sshPort))
         etSshUser.setText(source.sshUser)
         hostKeyPin = source.sshHostKey
@@ -147,7 +208,8 @@ class ConnectionEditActivity : AppCompatActivity() {
 
         etPassword.setOnKeyListener { _, keyCode, event ->
             if (isEnterPress(keyCode, event)) {
-                save()
+                // The main action: a new computer is added and opened, an edit is saved.
+                save(connect = existing == null)
                 true
             } else {
                 false
@@ -164,24 +226,40 @@ class ConnectionEditActivity : AppCompatActivity() {
             updatePasswordHelper()
         }
 
-        swSsh.setOnCheckedChangeListener { _, checked -> onSshToggled(checked) }
+        tgRoute.addOnButtonCheckedListener { _, id, checked -> if (checked) onRouteChanged(id == R.id.btn_route_ssh) }
         etSshServer.setOnKeyListener(advanceOnEnter)
         etSshServer.onTextChanged { refreshSshServerFeedback(showEmpty = false) }
         etSshUser.setOnKeyListener(advanceOnEnter)
         etSshUser.onTextChanged { refreshSshUserFeedback(showEmpty = false) }
         btnForgetHostKey.setOnClickListener { forgetHostKey() }
+        btnCopyKey.setOnClickListener { copyPhoneKey() }
 
-        swAutoQuality.setOnCheckedChangeListener { _, _ -> updateQualityVisibility() }
+        tgQuality.addOnButtonCheckedListener { _, _, checked -> if (checked) updateQualityVisibility() }
         sliderQuality.addOnChangeListener { _, _, _ -> updateQualityLabel() }
 
-        findViewById<MaterialButton>(R.id.btn_save).setOnClickListener { save() }
+        // The whole row toggles its switch, so keyboard focus and hover light up the row.
+        bindRow(R.id.row_remote_resize, swRemoteResize)
+        bindRow(R.id.row_capture_keyboard, swCaptureKeyboard)
+        bindRow(R.id.row_view_only, swViewOnly)
+
+        findViewById<MaterialButton>(R.id.btn_save).setOnClickListener { save(connect = false) }
+        findViewById<MaterialButton>(R.id.btn_save_connect).setOnClickListener { save(connect = true) }
         findViewById<MaterialButton>(R.id.btn_cancel).setOnClickListener { cancel() }
+        findViewById<MaterialButton>(R.id.btn_back).setOnClickListener { cancel() }
+    }
+
+    private fun bindRow(rowId: Int, toggle: MaterialSwitch) {
+        findViewById<LinearLayout>(rowId).setOnClickListener { toggle.toggle() }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             if (event.isCtrlPressed && event.keyCode == KeyEvent.KEYCODE_S) {
-                save()
+                save(connect = false)
+                return true
+            }
+            if (event.isCtrlPressed && (event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+                save(connect = true)
                 return true
             }
             if (event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
@@ -192,9 +270,17 @@ class ConnectionEditActivity : AppCompatActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    /** Enter moves to the next text field, skipping the buttons in between (route, copy key). */
     private val advanceOnEnter = View.OnKeyListener { view, keyCode, event ->
         if (isEnterPress(keyCode, event)) {
-            view.focusSearch(View.FOCUS_FORWARD)?.requestFocus()
+            val next = when (view) {
+                etName -> if (sshOn) etSshServer else etServer
+                etSshServer -> etSshUser
+                etSshUser -> etServer
+                etServer -> etPassword
+                else -> view.focusSearch(View.FOCUS_FORWARD)
+            }
+            next?.requestFocus()
             true
         } else {
             false
@@ -207,7 +293,7 @@ class ConnectionEditActivity : AppCompatActivity() {
             event.repeatCount == 0
 
     private fun updateQualityVisibility() {
-        qualityRow.visibility = if (swAutoQuality.isChecked) View.GONE else View.VISIBLE
+        qualityRow.visibility = if (autoQuality) View.GONE else View.VISIBLE
     }
 
     private fun updateQualityLabel() {
@@ -224,20 +310,25 @@ class ConnectionEditActivity : AppCompatActivity() {
         }
     }
 
-    /** The switch turned on: an empty VNC address gets the usual one for a server behind SSH. */
-    private fun onSshToggled(on: Boolean) {
-        if (on && etServer.text.isNullOrBlank()) etServer.setText(R.string.edit_server_ssh_default)
+    /** Secure tunnel chosen: an empty VNC address gets the usual one for a server behind SSH. */
+    private fun onRouteChanged(ssh: Boolean) {
+        if (ssh && etServer.text.isNullOrBlank()) etServer.setText(R.string.edit_server_ssh_default)
         updateSshUi()
     }
 
     /**
-     * Applies the SSH switch to the form: shows or hides the SSH fields, changes the VNC address
-     * label, and refreshes the feedback under each field.
+     * Applies the route to the form: shows or hides the SSH fields and the key and identity panel,
+     * changes the VNC address label, and refreshes the feedback under each field.
      */
     private fun updateSshUi() {
-        val on = swSsh.isChecked
+        val on = sshOn
         sshFields.visibility = if (on) View.VISIBLE else View.GONE
+        sshTrust.visibility = if (on) View.VISIBLE else View.GONE
+        tvRouteHelp.setText(if (on) R.string.edit_route_ssh_help else R.string.edit_route_direct_help)
         tilServer.hint = getString(if (on) R.string.edit_server_label_ssh else R.string.edit_server_label)
+        tilServer.placeholderText = if (on) getString(R.string.edit_server_ssh_default) else getString(R.string.edit_server_placeholder)
+        tilServer.setStartIconDrawable(if (on) R.drawable.ic_tunnel else R.drawable.ic_desktop)
+        if (on) loadPhoneKey()
         if (on) {
             refreshSshServerFeedback(showEmpty = false)
             refreshSshUserFeedback(showEmpty = false)
@@ -252,9 +343,9 @@ class ConnectionEditActivity : AppCompatActivity() {
     private fun updateHostKeyUi() {
         val pinned = hostKeyPin.isNotEmpty()
         tvSshHostKey.text = if (pinned) {
-            getString(R.string.edit_ssh_hostkey_pinned, hostKeyPin)
+            getString(R.string.edit_identity_pinned, hostKeyPin)
         } else {
-            getString(R.string.edit_ssh_hostkey_none)
+            getString(R.string.edit_identity_none)
         }
         btnForgetHostKey.visibility = if (pinned) View.VISIBLE else View.GONE
     }
@@ -269,13 +360,35 @@ class ConnectionEditActivity : AppCompatActivity() {
         if (hadFocus) next?.requestFocus()
     }
 
+    /** Shows this phone's public key fingerprint once SSH is chosen. Keystore calls run on [keyWorker]. */
+    private fun loadPhoneKey() {
+        if (phoneKeyRequested) return
+        phoneKeyRequested = true
+        keyWorker.execute {
+            val outcome = runCatching { SshKeys.info() }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                phoneKey = outcome.getOrNull()
+                tvPhoneKey.text = phoneKey?.fingerprint ?: getString(R.string.edit_key_unavailable)
+                btnCopyKey.isEnabled = phoneKey != null
+            }
+        }
+    }
+
+    private fun copyPhoneKey() {
+        val key = phoneKey ?: return
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.settings_ssh_clip_label), key.publicKeyLine))
+        Toast.makeText(this, R.string.edit_key_copied, Toast.LENGTH_LONG).show()
+    }
+
     /**
      * Live feedback for the server field. An empty field shows the help text until the user types
      * or tries to save. A preview of the resulting "host:port" appears for valid input.
      */
     private fun refreshServerFeedback(showEmpty: Boolean) {
         val text = etServer.text?.toString().orEmpty()
-        val sshOn = swSsh.isChecked
+        val sshOn = sshOn
         if (text.isBlank() && !showEmpty) {
             tilServer.error = null
             tilServer.helperText = getString(if (sshOn) R.string.edit_server_help_ssh else R.string.edit_server_help)
@@ -286,7 +399,8 @@ class ConnectionEditActivity : AppCompatActivity() {
                 tilServer.error = null
                 tilServer.helperText = getString(
                     if (sshOn) R.string.edit_server_preview_ssh else R.string.edit_server_preview,
-                    HostPort.format(result.host, result.port),
+                    if (result.host.contains(':')) "[${result.host}]" else result.host,
+                    result.port,
                 )
             }
             is HostPortResult.Error -> {
@@ -327,8 +441,8 @@ class ConnectionEditActivity : AppCompatActivity() {
         tilSshUser.helperText = if (error == null) getString(R.string.edit_ssh_user_help) else null
     }
 
-    private fun save() {
-        val sshOn = swSsh.isChecked
+    private fun save(connect: Boolean) {
+        val sshOn = sshOn
         val vnc = HostPort.parse(etServer.text?.toString().orEmpty())
         val sshServer = if (sshOn) SshEndpoint.parseServer(etSshServer.text?.toString().orEmpty()) else null
         val sshUser = etSshUser.text?.toString()?.trim().orEmpty()
@@ -370,7 +484,7 @@ class ConnectionEditActivity : AppCompatActivity() {
             port = server.port,
             password = password,
             viewOnly = swViewOnly.isChecked,
-            autoSelect = swAutoQuality.isChecked,
+            autoSelect = autoQuality,
             qualityLevel = sliderQuality.value.roundToInt().coerceIn(0, 9),
             remoteResize = swRemoteResize.isChecked,
             captureKeyboard = swCaptureKeyboard.isChecked,
@@ -388,7 +502,7 @@ class ConnectionEditActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.edit_save_failed, Toast.LENGTH_LONG).show()
             return
         }
-        setResult(RESULT_OK, Intent().putExtra(RESULT_CONNECTION_ID, savedId))
+        setResult(RESULT_OK, Intent().putExtra(RESULT_CONNECTION_ID, savedId).putExtra(RESULT_CONNECT, connect))
         finish()
     }
 
@@ -399,6 +513,8 @@ class ConnectionEditActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_CONNECTION_ID = "connection_id"
+        /** Boolean: open with the cursor in the password field. */
+        const val EXTRA_FOCUS_PASSWORD = "focus_password"
         const val RESULT_CONNECTION_ID = "connection_id"
         /** Boolean: the user chose "Save and connect"; the list connects right away. */
         const val RESULT_CONNECT = "connect"

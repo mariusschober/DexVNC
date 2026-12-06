@@ -30,6 +30,7 @@ import io.github.mariusschober.dexvnc.data.Connection
 import io.github.mariusschober.dexvnc.data.ConnectionStore
 import io.github.mariusschober.dexvnc.data.ConnectionStores
 import io.github.mariusschober.dexvnc.shortcut.ConnectionShortcuts
+import io.github.mariusschober.dexvnc.ui.design.DialogLook
 import io.github.mariusschober.dexvnc.ui.design.KeyHint
 import io.github.mariusschober.dexvnc.ui.design.KeyHints
 import io.github.mariusschober.dexvnc.viewer.ViewerActivity
@@ -328,6 +329,7 @@ class LauncherActivity : AppCompatActivity() {
                 else -> false
             }
         }
+        DialogLook.polish(dialog, destructive = true)
         dialog.show()
     }
 
