@@ -5,8 +5,8 @@
 #
 # Clears the device log buffer, waits, then dumps the DexVNC/Stats lines written
 # in that window to out/bench-<timestamp>.jsonl (out/ is git-ignored, one stats
-# JSON object per line). Prints p50 and p95 of fps, decodeMs, presentMs and
-# rttMs across the samples. Uses awk and sort only, no Python.
+# JSON object per line). Prints p50 and p95 of fps, decodeMs, presentMs,
+# rttMs, inputUs and latencyMs across the samples. Uses awk and sort only, no Python.
 #
 # Start the viewer first: scripts/tunnel.sh agent, then scripts/deploy.sh --connect agent.
 # Each metric is read as a plain number from the JSON line, with the names of
@@ -49,11 +49,13 @@ summarise() {
   local field="$1" file="$2"
   awk -v f="$field" '
     {
-      pat = "\"" f "\"[ ]*:[ ]*-?[0-9][0-9.eE+-]*"
+      # Scalars ("rttMs":64.1) or [p50,p95] pairs ("decodeMs":[0.18,0.73]):
+      # the first number is used. Negative values mean "no samples".
+      pat = "\"" f "\"[ ]*:[ ]*\\[?[ ]*-?[0-9][0-9.eE+-]*"
       if (match($0, pat)) {
         v = substr($0, RSTART, RLENGTH)
-        sub(/^.*:[ ]*/, "", v)
-        print v
+        sub(/^.*:[ ]*\[?[ ]*/, "", v)
+        if (v + 0 >= 0) print v
       }
     }' "$file" \
   | sort -g \
@@ -75,16 +77,18 @@ summarise() {
     }'
 }
 
-log "clearing the device log buffer and capturing DexVNC/Stats for ${secs}s"
-adbx logcat -c
+# Never clear the device log: other tools may be reading it. Capture from a
+# device-side timestamp instead.
+start="$(adbx shell "date '+%m-%d %H:%M:%S.000'" | tr -d '\r')"
+log "capturing DexVNC/Stats for ${secs}s"
 sleep "$secs"
 # -d dumps what is buffered and exits, so nothing is cut off mid-line.
-adbx logcat -d -v raw 'DexVNC/Stats:V' '*:S' > "$out"
+adbx logcat -d -v raw -T "$start" 'DexVNC/Stats:V' '*:S' | grep '^{' > "$out" || true
 
 samples="$(awk 'END { print NR + 0 }' "$out")"
 [ "$samples" -gt 0 ] || die "no DexVNC/Stats lines in ${secs}s. Is the viewer connected? (empty file: $out)"
 
 printf 'file: %s (%s samples)\n' "$out" "$samples"
-for field in fps decodeMs presentMs rttMs; do
+for field in fps decodeMs presentMs rttMs inputUs latencyMs; do
   summarise "$field" "$out"
 done
