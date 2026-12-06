@@ -79,7 +79,7 @@ set(TIGER_SRC
   rdr/BufferedInStream.cxx rdr/BufferedOutStream.cxx rdr/FdInStream.cxx
   rdr/FdOutStream.cxx rdr/HexInStream.cxx rdr/HexOutStream.cxx rdr/RandomStream.cxx
   rdr/ZlibInStream.cxx rdr/ZlibOutStream.cxx
-  network/Socket.cxx network/TcpSocket.cxx
+  network/Socket.cxx network/TcpSocket.cxx network/UnixSocket.cxx
   rfb/CConnection.cxx rfb/CMsgReader.cxx rfb/CMsgWriter.cxx rfb/CSecurityPlain.cxx
   rfb/CSecurityStack.cxx rfb/CSecurityVeNCrypt.cxx rfb/CSecurityVncAuth.cxx
   rfb/ClientParams.cxx rfb/CopyRectDecoder.cxx rfb/Cursor.cxx rfb/DecodeManager.cxx

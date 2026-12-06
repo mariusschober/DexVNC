@@ -102,7 +102,9 @@ class NativeSession(private val listener: Listener) {
     fun onLedState(capsLock: Boolean, numLock: Boolean, scrollLock: Boolean)
     fun onStats(stats: FloatArray)                 // STAT_* indices, ~1 Hz
   }
-  fun connect(host: String, port: Int, password: String?, options: Options)
+  fun connect(host: String, port: Int, password: String?, obfuscatedPassword: ByteArray?,
+              options: Options, tunnelFd: Int = -1)  // tunnelFd >= 0: RFB over that socket
+                                                   // (SSH tunnel); native owns it in every case
   fun disconnect()
   fun setSurface(surface: Surface?)                // from SurfaceHolder callbacks
   fun sendPointer(x: Int, y: Int, buttonMask: Int) // framebuffer coordinates
@@ -262,8 +264,20 @@ after each update; changes are sent via `setQualityLevel`/`setPF` (CU-safe:
 TigerVNC uses a fence to synchronise PF changes).
 
 ## 8. Transport
-* **Direct TCP** to `host:port` (Tailscale IP + tailnet-bound forwarder on the
-  VPS, see PLAN.md step S1). No double encryption, no Java SSH.
+* **Direct TCP** to `host:port`: LAN, Tailscale, or `adb reverse` in development.
+* **SSH tunnel** (per connection, `ssh/SshTunnel.kt`, JSch): the owner chose SSH
+  over a tailnet forwarder for long-term use (one well-understood door on the
+  server, no extra daemon). The phone's key is an ECDSA P-256 key in the Android
+  Keystore (TEE, non-exportable; `ssh/SshKeys.kt`). The server's key is pinned
+  as an OpenSSH SHA256 fingerprint on first use, after the user compares it.
+  The `direct-tcpip` channel is joined to an `AF_UNIX` socketpair: Kotlin keeps
+  one end, the native session adopts the other (`ConnectParams.fd`,
+  `network::UnixSocket`), so no port listens on the phone. One `exec true`
+  session before the forward makes sshd set `TCP_NODELAY` on its side
+  (`ssh_packet_set_interactive`); a forward-only connection keeps Nagle on and
+  adds about one RTT to small updates. AES-GCM, no compression.
+  Server side, the key is restricted:
+  `restrict,port-forwarding,permitopen="127.0.0.1:590N",command="true" ecdsa-sha2-nistp256 …`.
 * **Dev**: `adb reverse tcp:5901 tcp:5910` → Mac's SSH tunnel → agent desktop.
 * Socket: `TCP_NODELAY` (TigerVNC sets it), `SO_KEEPALIVE` with
   idle 20 s / interval 5 s / count 4, `SO_SNDBUF` default, connect timeout 8 s.

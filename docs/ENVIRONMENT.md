@@ -114,8 +114,11 @@ Lessons that cost time and must not be relearned:
 - **`ssh -N` adds about one RTT.** With no session, sshd never calls
   `ssh_packet_set_interactive()`, so its socket keeps Nagle on. Small
   server→client packets wait for the ACK of the previous segment while updates
-  stream. `scripts/tunnel.sh` therefore holds a `sleep` session. The Mac viewer
-  is fine when its SSH connection also runs a shell (pty session).
+  stream. One short session is enough: the option stays for the connection.
+  `scripts/tunnel.sh` runs `true` over the master once, and the app's tunnel runs
+  `exec true` before its forward. (A long-running `sleep` session also works, but
+  it outlives the tunnel on the server: three were found orphaned under `agent`.)
+  The Mac viewer is fine when its SSH connection also runs a shell (pty session).
 - **Xvnc black-marks every connection that does not authenticate.** It doesn't
   matter whether the password was wrong: banner reads, `nc -z` and handshake probes
   through the tunnel all add a mark. Only a successful login clears them, and five
@@ -139,7 +142,31 @@ Lessons that cost time and must not be relearned:
   callback never fires. The manifest `<layout>` default size is ignored too: DeX
   remembers its own window sizes. The viewer therefore opens through
   `ConnectActivity` with launch bounds that fill the display, in a task of its
-  own, and hides the system bars on connect.
+  own, and hides the system bars on connect. **Measured later the same day:**
+  DeX ignored those launch bounds as well (task freeform 1038×702 at 411,40,
+  `mLastNonFullscreenBounds` equal), so the remembered layout wins over
+  everything the app can ask for. Every window header has a full-screen button,
+  and DeX remembers that choice: after the owner clicked it once, the viewer
+  reopened full screen from the list and from a pinned home-screen shortcut.
+- **Wireless debugging drops while the phone is in use.** It went away three
+  times in one afternoon, once right after a Tailscale connection was made on
+  the phone. Re-enabling it needs no new pairing. Don't count on adb during a
+  real session; the VPS side (`journalctl -u ssh`, `ss`) can confirm a tunnel.
+- **The in-app SSH tunnel can be tested without touching the VPS.** Run a
+  throwaway `sshd` as your own user on the Mac (`/usr/sbin/sshd -D -e -f CONFIG`
+  with `ListenAddress 127.0.0.1`, `Port 2222`, `UsePAM no`, `StrictModes no`, and
+  its own `HostKey` and `AuthorizedKeysFile` in a scratch directory), run
+  `adb reverse tcp:2222 tcp:2222`, and point the viewer's debug extras
+  (`ssh_host`, `ssh_port`, `ssh_user`, `ssh_hostkey`) at it, with `host`/`port`
+  set to the agent tunnel's local port. Debug builds log the phone's public key
+  line on each attempt (`DexVNC/Ssh`). A missing key fails at SSH login, before
+  any VNC connection, so it costs no Xvnc black mark. Measured: login 121 ms,
+  no-delay session 103 ms (it then waited for `true` to exit; no longer done),
+  forward 20 ms.
+- **Restrict the phone's key on the server.** One line per desktop:
+  `restrict,port-forwarding,permitopen="127.0.0.1:590N",command="true" ecdsa-sha2-nistp256 AAAA… dexvnc@SM-S918B`.
+  It allows the one VNC forward and the `true` session, nothing else (no
+  shell, no other ports), which matters on accounts that can `sudo`.
 - **`ssh -f` with a command keeps the caller's pipe open.** The forked master
   inherits stdout/stderr, so `tunnel.sh agent | …` hung. ssh now logs to
   `~/.ssh/dexvnc-agent.log`.

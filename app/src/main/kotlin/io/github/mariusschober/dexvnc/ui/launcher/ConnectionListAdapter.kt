@@ -46,7 +46,12 @@ class ConnectionListAdapter(
         fun bind(connection: Connection) {
             val context = itemView.context
             name.text = connection.name
-            address.text = HostPort.format(connection.host, connection.port)
+            // Through SSH the row shows the login and the SSH server, which is where the connection really goes.
+            address.text = if (connection.sshEnabled) {
+                "${connection.sshUser}@${connection.sshHost}"
+            } else {
+                HostPort.format(connection.host, connection.port)
+            }
             viewOnlyBadge.isVisible = connection.viewOnly
             qualityBadge.isVisible = !connection.autoSelect
             qualityBadge.text = context.getString(R.string.launcher_badge_quality, connection.qualityLevel)

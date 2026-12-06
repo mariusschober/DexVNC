@@ -19,6 +19,10 @@ import io.github.mariusschober.dexvnc.data.Connection
 import io.github.mariusschober.dexvnc.data.ConnectionStores
 import io.github.mariusschober.dexvnc.data.HostPort
 import io.github.mariusschober.dexvnc.data.HostPortResult
+import io.github.mariusschober.dexvnc.data.SshEndpoint
+import io.github.mariusschober.dexvnc.data.SshServerError
+import io.github.mariusschober.dexvnc.data.SshServerResult
+import io.github.mariusschober.dexvnc.data.SshUserError
 import kotlin.math.roundToInt
 
 /**
@@ -26,6 +30,10 @@ import kotlin.math.roundToInt
  *
  * The password field works in three states. Typing replaces the saved password. "Clear saved
  * password" removes it and disables the field. Leaving both alone keeps the saved password.
+ *
+ * "Connect through SSH" shows the SSH server and user, and the pinned server key with a Forget
+ * button. With SSH on, the VNC address is the one seen from the SSH server. A different SSH
+ * server host or port drops the pinned key on save.
  *
  * Keys: Enter moves to the next field (Enter in the password field saves), Ctrl+S saves, Esc cancels.
  * On save the result carries [RESULT_CONNECTION_ID] so the list can focus the entry.
@@ -39,6 +47,14 @@ class ConnectionEditActivity : AppCompatActivity() {
     private lateinit var tilPassword: TextInputLayout
     private lateinit var etPassword: TextInputEditText
     private lateinit var cbClearPassword: MaterialCheckBox
+    private lateinit var swSsh: MaterialSwitch
+    private lateinit var sshFields: View
+    private lateinit var tilSshServer: TextInputLayout
+    private lateinit var etSshServer: TextInputEditText
+    private lateinit var tilSshUser: TextInputLayout
+    private lateinit var etSshUser: TextInputEditText
+    private lateinit var tvSshHostKey: TextView
+    private lateinit var btnForgetHostKey: MaterialButton
     private lateinit var swViewOnly: MaterialSwitch
     private lateinit var swAutoQuality: MaterialSwitch
     private lateinit var qualityRow: View
@@ -49,6 +65,9 @@ class ConnectionEditActivity : AppCompatActivity() {
 
     /** The entry being edited; null when creating. Its password is kept if the user does not type one. */
     private var existing: Connection? = null
+
+    /** Pinned SSH host key as shown in the form. Forget clears it; saving keeps it unless the SSH server changed. */
+    private var hostKeyPin: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,6 +98,14 @@ class ConnectionEditActivity : AppCompatActivity() {
         tilPassword = findViewById(R.id.til_password)
         etPassword = findViewById(R.id.et_password)
         cbClearPassword = findViewById(R.id.cb_clear_password)
+        swSsh = findViewById(R.id.sw_ssh)
+        sshFields = findViewById(R.id.ssh_fields)
+        tilSshServer = findViewById(R.id.til_ssh_server)
+        etSshServer = findViewById(R.id.et_ssh_server)
+        tilSshUser = findViewById(R.id.til_ssh_user)
+        etSshUser = findViewById(R.id.et_ssh_user)
+        tvSshHostKey = findViewById(R.id.tv_ssh_hostkey)
+        btnForgetHostKey = findViewById(R.id.btn_forget_hostkey)
         swViewOnly = findViewById(R.id.sw_view_only)
         swAutoQuality = findViewById(R.id.sw_auto_quality)
         qualityRow = findViewById(R.id.quality_row)
@@ -103,10 +130,14 @@ class ConnectionEditActivity : AppCompatActivity() {
         sliderQuality.value = source.qualityLevel.coerceIn(0, 9).toFloat()
         swRemoteResize.isChecked = source.remoteResize
         swCaptureKeyboard.isChecked = source.captureKeyboard
+        swSsh.isChecked = source.sshEnabled
+        if (source.sshHost.isNotEmpty()) etSshServer.setText(SshEndpoint.formatServer(source.sshHost, source.sshPort))
+        etSshUser.setText(source.sshUser)
+        hostKeyPin = source.sshHostKey
         updateQualityVisibility()
         updateQualityLabel()
         updatePasswordHelper()
-        refreshServerFeedback(showEmpty = false)
+        updateSshUi()
     }
 
     private fun wireListeners() {
@@ -132,6 +163,13 @@ class ConnectionEditActivity : AppCompatActivity() {
             if (checked) etPassword.setText("")
             updatePasswordHelper()
         }
+
+        swSsh.setOnCheckedChangeListener { _, checked -> onSshToggled(checked) }
+        etSshServer.setOnKeyListener(advanceOnEnter)
+        etSshServer.onTextChanged { refreshSshServerFeedback(showEmpty = false) }
+        etSshUser.setOnKeyListener(advanceOnEnter)
+        etSshUser.onTextChanged { refreshSshUserFeedback(showEmpty = false) }
+        btnForgetHostKey.setOnClickListener { forgetHostKey() }
 
         swAutoQuality.setOnCheckedChangeListener { _, _ -> updateQualityVisibility() }
         sliderQuality.addOnChangeListener { _, _, _ -> updateQualityLabel() }
@@ -186,22 +224,68 @@ class ConnectionEditActivity : AppCompatActivity() {
         }
     }
 
+    /** The switch turned on: an empty VNC address gets the usual one for a server behind SSH. */
+    private fun onSshToggled(on: Boolean) {
+        if (on && etServer.text.isNullOrBlank()) etServer.setText(R.string.edit_server_ssh_default)
+        updateSshUi()
+    }
+
+    /**
+     * Applies the SSH switch to the form: shows or hides the SSH fields, changes the VNC address
+     * label, and refreshes the feedback under each field.
+     */
+    private fun updateSshUi() {
+        val on = swSsh.isChecked
+        sshFields.visibility = if (on) View.VISIBLE else View.GONE
+        tilServer.hint = getString(if (on) R.string.edit_server_label_ssh else R.string.edit_server_label)
+        if (on) {
+            refreshSshServerFeedback(showEmpty = false)
+            refreshSshUserFeedback(showEmpty = false)
+        } else {
+            tilSshServer.error = null
+            tilSshUser.error = null
+        }
+        refreshServerFeedback(showEmpty = false)
+        updateHostKeyUi()
+    }
+
+    private fun updateHostKeyUi() {
+        val pinned = hostKeyPin.isNotEmpty()
+        tvSshHostKey.text = if (pinned) {
+            getString(R.string.edit_ssh_hostkey_pinned, hostKeyPin)
+        } else {
+            getString(R.string.edit_ssh_hostkey_none)
+        }
+        btnForgetHostKey.visibility = if (pinned) View.VISIBLE else View.GONE
+    }
+
+    /** Clears the pinned key in the form. It is removed from the store when the connection is saved. */
+    private fun forgetHostKey() {
+        // The button hides itself, so keep keyboard focus on the next control instead of losing it.
+        val hadFocus = btnForgetHostKey.hasFocus()
+        val next = btnForgetHostKey.focusSearch(View.FOCUS_FORWARD)
+        hostKeyPin = ""
+        updateHostKeyUi()
+        if (hadFocus) next?.requestFocus()
+    }
+
     /**
      * Live feedback for the server field. An empty field shows the help text until the user types
      * or tries to save. A preview of the resulting "host:port" appears for valid input.
      */
     private fun refreshServerFeedback(showEmpty: Boolean) {
         val text = etServer.text?.toString().orEmpty()
+        val sshOn = swSsh.isChecked
         if (text.isBlank() && !showEmpty) {
             tilServer.error = null
-            tilServer.helperText = getString(R.string.edit_server_help)
+            tilServer.helperText = getString(if (sshOn) R.string.edit_server_help_ssh else R.string.edit_server_help)
             return
         }
         when (val result = HostPort.parse(text)) {
             is HostPortResult.Ok -> {
                 tilServer.error = null
                 tilServer.helperText = getString(
-                    R.string.edit_server_preview,
+                    if (sshOn) R.string.edit_server_preview_ssh else R.string.edit_server_preview,
                     HostPort.format(result.host, result.port),
                 )
             }
@@ -212,24 +296,73 @@ class ConnectionEditActivity : AppCompatActivity() {
         }
     }
 
-    private fun save() {
-        val text = etServer.text?.toString().orEmpty()
-        val server = when (val result = HostPort.parse(text)) {
-            is HostPortResult.Ok -> result
-            is HostPortResult.Error -> {
-                refreshServerFeedback(showEmpty = true)
-                etServer.requestFocus()
-                return
+    private fun refreshSshServerFeedback(showEmpty: Boolean) {
+        val text = etSshServer.text?.toString().orEmpty()
+        if (text.isBlank() && !showEmpty) {
+            tilSshServer.error = null
+            tilSshServer.helperText = getString(R.string.edit_ssh_server_help)
+            return
+        }
+        when (val result = SshEndpoint.parseServer(text)) {
+            is SshServerResult.Ok -> {
+                tilSshServer.error = null
+                tilSshServer.helperText = getString(R.string.edit_ssh_server_help)
+            }
+            is SshServerResult.Error -> {
+                tilSshServer.helperText = null
+                tilSshServer.error = getString(result.error.messageRes())
             }
         }
-        val typed = etPassword.text?.toString().orEmpty()
+    }
+
+    private fun refreshSshUserFeedback(showEmpty: Boolean) {
+        val text = etSshUser.text?.toString()?.trim().orEmpty()
+        if (text.isEmpty() && !showEmpty) {
+            tilSshUser.error = null
+            tilSshUser.helperText = getString(R.string.edit_ssh_user_help)
+            return
+        }
+        val error = SshEndpoint.checkUser(text)
+        tilSshUser.error = error?.let { getString(it.messageRes()) }
+        tilSshUser.helperText = if (error == null) getString(R.string.edit_ssh_user_help) else null
+    }
+
+    private fun save() {
+        val sshOn = swSsh.isChecked
+        val vnc = HostPort.parse(etServer.text?.toString().orEmpty())
+        val sshServer = if (sshOn) SshEndpoint.parseServer(etSshServer.text?.toString().orEmpty()) else null
+        val sshUser = etSshUser.text?.toString()?.trim().orEmpty()
+        val sshUserError = if (sshOn) SshEndpoint.checkUser(sshUser) else null
+
+        // Every field shows its error. Focus goes to the first invalid field in form order.
+        refreshServerFeedback(showEmpty = true)
+        if (sshOn) {
+            refreshSshServerFeedback(showEmpty = true)
+            refreshSshUserFeedback(showEmpty = true)
+        }
+        val server = vnc as? HostPortResult.Ok
+        val tunnel = sshServer as? SshServerResult.Ok
+        val firstInvalid = when {
+            server == null -> etServer
+            sshOn && tunnel == null -> etSshServer
+            sshOn && sshUserError != null -> etSshUser
+            else -> null
+        }
+        if (firstInvalid != null || server == null) {
+            firstInvalid?.requestFocus()
+            return
+        }
+
         val base = existing
+        val typed = etPassword.text?.toString().orEmpty()
         val password = when {
             cbClearPassword.isChecked -> null
             typed.isNotEmpty() -> typed
             else -> base?.password
         }
         val name = etName.text?.toString()?.trim().orEmpty().ifEmpty { server.host }
+        // Another SSH server must be confirmed again, so a changed host or port drops the pinned key.
+        val tunnelMoved = tunnel != null && (tunnel.host != base?.sshHost || tunnel.port != base?.sshPort)
         val connection = Connection(
             id = base?.id ?: NO_ID,
             name = name,
@@ -242,6 +375,12 @@ class ConnectionEditActivity : AppCompatActivity() {
             remoteResize = swRemoteResize.isChecked,
             captureKeyboard = swCaptureKeyboard.isChecked,
             lastUsed = base?.lastUsed ?: 0L,
+            sshEnabled = sshOn,
+            // With SSH off, the stored SSH server and user stay as they were, so switching SSH back on restores them.
+            sshHost = tunnel?.host ?: base?.sshHost.orEmpty(),
+            sshPort = tunnel?.port ?: base?.sshPort ?: SshEndpoint.DEFAULT_PORT,
+            sshUser = if (sshOn) sshUser else base?.sshUser.orEmpty(),
+            sshHostKey = if (tunnelMoved) "" else hostKeyPin,
         )
         val savedId = try {
             ConnectionStores.get(this).save(connection)
@@ -267,4 +406,20 @@ class ConnectionEditActivity : AppCompatActivity() {
         fun intent(context: Context, connectionId: Long = NO_ID): Intent =
             Intent(context, ConnectionEditActivity::class.java).putExtra(EXTRA_CONNECTION_ID, connectionId)
     }
+}
+
+private fun SshServerError.messageRes(): Int = when (this) {
+    SshServerError.EMPTY_HOST -> R.string.edit_ssh_server_empty
+    SshServerError.HAS_SPACES -> R.string.hostport_error_spaces
+    SshServerError.INVALID_HOST -> R.string.hostport_error_host
+    SshServerError.INVALID_IPV6 -> R.string.hostport_error_ipv6
+    SshServerError.UNCLOSED_BRACKET -> R.string.hostport_error_bracket
+    SshServerError.BAD_BRACKET_SUFFIX -> R.string.edit_ssh_server_suffix
+    SshServerError.MISSING_PORT -> R.string.hostport_error_missing_port
+    SshServerError.INVALID_PORT -> R.string.edit_ssh_server_port
+}
+
+private fun SshUserError.messageRes(): Int = when (this) {
+    SshUserError.EMPTY -> R.string.edit_ssh_user_empty
+    SshUserError.INVALID -> R.string.edit_ssh_user_invalid
 }

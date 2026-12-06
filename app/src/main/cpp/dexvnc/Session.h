@@ -54,6 +54,10 @@ struct ConnectParams {
     int quality = 8;
     int compress = 2;
     bool shared = true;
+    // A connected stream socket handed over by the app (the SSH tunnel's end of an
+    // AF_UNIX socketpair). >= 0: used instead of connecting to host:port, which is then
+    // only the server name. The session owns it from connect() on.
+    int fd = -1;
 };
 
 class Session : public std::enable_shared_from_this<Session> {
@@ -94,6 +98,7 @@ private:
 
     void post(Command cmd);
     void protocolMain(ConnectParams params);
+    int adoptSocket(int fd);
     int connectSocket(const std::string& host, int port, int timeoutMs);
     void drainCommands();
     void handle(const Command& c);

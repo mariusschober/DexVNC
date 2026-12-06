@@ -45,11 +45,20 @@ class NativeSession(private val listener: Listener) {
         }
     }
 
-    fun connect(host: String, port: Int, password: String?, obfuscatedPassword: ByteArray?, options: Options) {
+    /**
+     * Connects to [host]:[port], or, when [tunnelFd] >= 0, speaks RFB over that already
+     * connected socket (the SSH tunnel; [host] is then only the server name). The native
+     * session takes ownership of [tunnelFd] in every case, also when it refuses to start.
+     */
+    fun connect(
+        host: String, port: Int, password: String?, obfuscatedPassword: ByteArray?, options: Options,
+        tunnelFd: Int = -1,
+    ) {
         check(handle != 0L) { "session destroyed" }
         nativeConnect(
             handle, host, port, password, obfuscatedPassword,
             options.viewOnly, options.autoSelect, options.qualityLevel, options.compressLevel, options.sharedSession,
+            tunnelFd,
         )
         main.removeCallbacks(statsTick)
         main.postDelayed(statsTick, 1000)
@@ -96,6 +105,7 @@ class NativeSession(private val listener: Listener) {
     private external fun nativeConnect(
         h: Long, host: String, port: Int, password: String?, obfuscatedPassword: ByteArray?,
         viewOnly: Boolean, autoSelect: Boolean, quality: Int, compress: Int, shared: Boolean,
+        tunnelFd: Int,
     )
     private external fun nativeDisconnect(h: Long)
     private external fun nativeSetSurface(h: Long, surface: Surface?)

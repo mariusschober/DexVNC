@@ -21,6 +21,7 @@
 #include <thread>
 
 #include <network/TcpSocket.h>
+#include <network/UnixSocket.h>
 #include <rdr/FdInStream.h>
 #include <rdr/FdOutStream.h>
 #include <rfb/CMsgWriter.h>
@@ -67,6 +68,7 @@ void Session::connect(ConnectParams params) {
     bool expected = false;
     if (!running_.compare_exchange_strong(expected, true)) {
         DLOGW("Session", "connect ignored: session already running");
+        if (params.fd >= 0) close(params.fd);
         return;
     }
     quit_ = false;
@@ -248,6 +250,23 @@ int Session::connectSocket(const std::string& host, int port, int timeoutMs) {
     throw std::runtime_error("Cannot connect to " + host + ":" + portStr + ": " + std::strerror(lastErr));
 }
 
+// Prepares a socket handed over by the app the way connectSocket() prepares its own:
+// blocking, close-on-exec and below FD_SETSIZE (FdInStream/FdOutStream use select()).
+int Session::adoptSocket(int fd) {
+    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) & ~O_NONBLOCK);
+    fcntl(fd, F_SETFD, FD_CLOEXEC);
+    if (fd >= FD_SETSIZE) {
+        int low = fcntl(fd, F_DUPFD_CLOEXEC, 3);
+        close(fd);
+        if (low < 0 || low >= FD_SETSIZE) {
+            if (low >= 0) close(low);
+            throw std::runtime_error("No socket descriptor below FD_SETSIZE available");
+        }
+        fd = low;
+    }
+    return fd;
+}
+
 void Session::protocolMain(ConnectParams p) {
     pthread_setname_np(pthread_self(), "dexvnc-proto");
     setpriority(PRIO_PROCESS, 0, -8);  // THREAD_PRIORITY_URGENT_DISPLAY, best effort
@@ -257,13 +276,20 @@ void Session::protocolMain(ConnectParams p) {
 
     int finalState = kDisconnected;
     std::string message;
-    std::unique_ptr<network::TcpSocket> sock;
+    std::unique_ptr<network::Socket> sock;
     std::unique_ptr<CConn> cc;
     try {
-        int fd = connectSocket(p.host, p.port, kConnectTimeoutMs);
+        const bool tunnelled = p.fd >= 0;
+        int fd = tunnelled ? adoptSocket(p.fd) : connectSocket(p.host, p.port, kConnectTimeoutMs);
+        p.fd = -1;
         if (fd >= 0) {
-            sock.reset(new network::TcpSocket(fd));
-            DLOGI("Session", "TCP connected to %s:%d", p.host.c_str(), p.port);
+            if (tunnelled) {
+                sock.reset(new network::UnixSocket(fd));
+                DLOGI("Session", "using the SSH tunnel to %s:%d", p.host.c_str(), p.port);
+            } else {
+                sock.reset(new network::TcpSocket(fd));
+                DLOGI("Session", "TCP connected to %s:%d", p.host.c_str(), p.port);
+            }
             cc.reset(new CConn(*this, p, &sock->inStream()));
             std::fill(p.password.begin(), p.password.end(), '\0');
             p.password.clear();

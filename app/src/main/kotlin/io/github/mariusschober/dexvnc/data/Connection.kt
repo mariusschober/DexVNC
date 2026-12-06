@@ -20,13 +20,25 @@ data class Connection(
     /** Capture system shortcuts (Alt+Tab, Meta) while the viewer has focus. */
     val captureKeyboard: Boolean = true,
     val lastUsed: Long = 0,
+    /**
+     * Reach the VNC server through an SSH tunnel authenticated with the phone's Keystore key
+     * ([io.github.mariusschober.dexvnc.ssh.SshKeys]). [host]/[port] are then the VNC address
+     * as seen from the SSH server, usually 127.0.0.1 and 5900 + display.
+     */
+    val sshEnabled: Boolean = false,
+    val sshHost: String = "",
+    val sshPort: Int = 22,
+    val sshUser: String = "",
+    /** Pinned SSH host key as "SHA256:<base64>" (OpenSSH fingerprint). Empty: trust on first connect. */
+    val sshHostKey: String = "",
 ) {
     /** Redacted, so logging a connection never prints its password. */
     override fun toString(): String =
         "Connection(id=$id, name=$name, host=$host, port=$port, " +
             "password=${if (password == null) "none" else "set"}, viewOnly=$viewOnly, " +
             "autoSelect=$autoSelect, qualityLevel=$qualityLevel, remoteResize=$remoteResize, " +
-            "captureKeyboard=$captureKeyboard, lastUsed=$lastUsed)"
+            "captureKeyboard=$captureKeyboard, lastUsed=$lastUsed, " +
+            "ssh=${if (sshEnabled) "$sshUser@$sshHost:$sshPort" else "off"})"
 }
 
 interface ConnectionStore {
@@ -141,7 +153,8 @@ private class PrefsConnectionStore(private val appContext: Context) : Connection
     }
 }
 
-private fun Connection.toStored(blob: String?): StoredConnection = StoredConnection(
+/** Maps for the store; [blob] is the encrypted password. Internal so JVM tests can check every field. */
+internal fun Connection.toStored(blob: String?): StoredConnection = StoredConnection(
     id = id,
     name = name,
     host = host,
@@ -153,9 +166,14 @@ private fun Connection.toStored(blob: String?): StoredConnection = StoredConnect
     remoteResize = remoteResize,
     captureKeyboard = captureKeyboard,
     lastUsed = lastUsed,
+    sshEnabled = sshEnabled,
+    sshHost = sshHost,
+    sshPort = sshPort,
+    sshUser = sshUser,
+    sshHostKey = sshHostKey,
 )
 
-private fun StoredConnection.toConnection(password: String?): Connection = Connection(
+internal fun StoredConnection.toConnection(password: String?): Connection = Connection(
     id = id,
     name = name,
     host = host,
@@ -167,4 +185,9 @@ private fun StoredConnection.toConnection(password: String?): Connection = Conne
     remoteResize = remoteResize,
     captureKeyboard = captureKeyboard,
     lastUsed = lastUsed,
+    sshEnabled = sshEnabled,
+    sshHost = sshHost,
+    sshPort = sshPort,
+    sshUser = sshUser,
+    sshHostKey = sshHostKey,
 )
