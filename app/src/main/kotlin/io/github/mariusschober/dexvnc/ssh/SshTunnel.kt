@@ -16,6 +16,7 @@ import com.jcraft.jsch.Logger
 import com.jcraft.jsch.Session
 import com.jcraft.jsch.SocketFactory
 import com.jcraft.jsch.UserInfo
+import io.github.mariusschober.dexvnc.BuildConfig
 import java.io.Closeable
 import java.io.FileDescriptor
 import java.io.FileInputStream
@@ -132,6 +133,12 @@ class SshTunnel private constructor(
                 userInfo = NoPrompts
             }
 
+            // The public half only: what the server's authorized_keys needs. Debug builds log
+            // the whole line, so the dev loop can install it without reading the screen.
+            SshKeys.info().let { key ->
+                Log.i(TAG, "connecting as ${p.user} with the phone key ${key.fingerprint} (${key.storage})")
+                if (BuildConfig.DEBUG) Log.i(TAG, "phone key: ${key.publicKeyLine}")
+            }
             val t0 = System.nanoTime()
             try {
                 session.connect(CONNECT_TIMEOUT_MS)
