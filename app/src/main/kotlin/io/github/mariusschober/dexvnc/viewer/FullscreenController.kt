@@ -9,7 +9,7 @@ import android.view.WindowInsetsController
 /**
  * True fullscreen in DeX / desktop windowing: a freeform window keeps its header
  * bar even in immersive mode, so we ask the system to make the task fullscreen
- * (`requestFullscreenMode`, API 34+, must follow user input) and hide the bars.
+ * (`requestFullscreenMode`, API 34+; the docs ask for it to follow user input) and hide the bars.
  */
 class FullscreenController(private val activity: Activity) {
     var isFullscreen = false
@@ -19,6 +19,7 @@ class FullscreenController(private val activity: Activity) {
 
     fun enter() {
         isFullscreen = true
+        Log.i(TAG, "fullscreen enter: multiWindow=${activity.isInMultiWindowMode}")
         if (activity.isInMultiWindowMode) {
             activity.requestFullscreenMode(Activity.FULLSCREEN_MODE_REQUEST_ENTER, callback("enter"))
         }

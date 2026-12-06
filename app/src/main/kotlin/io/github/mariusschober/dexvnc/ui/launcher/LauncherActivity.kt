@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import android.view.Menu
 import android.view.View
 import android.widget.PopupMenu
+import android.widget.Toast
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -20,6 +21,7 @@ import io.github.mariusschober.dexvnc.data.AppSettingsStore
 import io.github.mariusschober.dexvnc.data.Connection
 import io.github.mariusschober.dexvnc.data.ConnectionStore
 import io.github.mariusschober.dexvnc.data.ConnectionStores
+import io.github.mariusschober.dexvnc.shortcut.ConnectionShortcuts
 import io.github.mariusschober.dexvnc.viewer.ViewerActivity
 
 /**
@@ -81,6 +83,7 @@ class LauncherActivity : AppCompatActivity() {
         val connections = store.list()
         emptyView.visibility = if (connections.isEmpty()) View.VISIBLE else View.GONE
         adapter.submitList(connections) { restoreFocus() }
+        ConnectionShortcuts.sync(this, connections)
     }
 
     private fun restoreFocus() {
@@ -255,12 +258,16 @@ class LauncherActivity : AppCompatActivity() {
         popup.menu.add(Menu.NONE, MENU_CONNECT, 0, R.string.launcher_menu_connect)
         popup.menu.add(Menu.NONE, MENU_EDIT, 1, R.string.launcher_menu_edit)
         popup.menu.add(Menu.NONE, MENU_DUPLICATE, 2, R.string.launcher_menu_duplicate)
-        popup.menu.add(Menu.NONE, MENU_DELETE, 3, R.string.launcher_menu_delete)
+        if (ConnectionShortcuts.canPin(this)) popup.menu.add(Menu.NONE, MENU_PIN, 3, R.string.launcher_menu_pin)
+        popup.menu.add(Menu.NONE, MENU_DELETE, 4, R.string.launcher_menu_delete)
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_CONNECT -> connect(connection.id)
                 MENU_EDIT -> openEditor(connection.id)
                 MENU_DUPLICATE -> duplicate(connection)
+                MENU_PIN -> if (!ConnectionShortcuts.requestPin(this, connection)) {
+                    Toast.makeText(this, R.string.launcher_pin_refused, Toast.LENGTH_LONG).show()
+                }
                 MENU_DELETE -> confirmDelete(connection)
             }
             true
@@ -274,5 +281,6 @@ class LauncherActivity : AppCompatActivity() {
         const val MENU_EDIT = 2
         const val MENU_DUPLICATE = 3
         const val MENU_DELETE = 4
+        const val MENU_PIN = 5
     }
 }

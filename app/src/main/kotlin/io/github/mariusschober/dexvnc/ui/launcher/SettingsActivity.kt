@@ -20,6 +20,7 @@ import io.github.mariusschober.dexvnc.data.HostPort
  */
 class SettingsActivity : AppCompatActivity() {
 
+    private lateinit var swFullscreen: MaterialSwitch
     private lateinit var swStats: MaterialSwitch
     private lateinit var swWifi: MaterialSwitch
     private lateinit var swReconnect: MaterialSwitch
@@ -34,6 +35,7 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(R.layout.activity_settings)
         findViewById<View>(R.id.settings_root).applySystemBarInsets()
 
+        swFullscreen = findViewById(R.id.sw_fullscreen)
         swStats = findViewById(R.id.sw_stats)
         swWifi = findViewById(R.id.sw_wifi)
         swReconnect = findViewById(R.id.sw_reconnect)
@@ -41,11 +43,13 @@ class SettingsActivity : AppCompatActivity() {
         dropdownConnectOnLaunch = findViewById(R.id.dd_connect_on_launch)
 
         val settings = AppSettingsStore.get(this)
+        swFullscreen.isChecked = settings.startFullscreen
         swStats.isChecked = settings.showStatsOnConnect
         swWifi.isChecked = settings.wifiLowLatency
         swReconnect.isChecked = settings.autoReconnect
         swConfirm.isChecked = settings.confirmDisconnect
 
+        bindSwitch(R.id.row_fullscreen, swFullscreen) { current, value -> current.copy(startFullscreen = value) }
         bindSwitch(R.id.row_stats, swStats) { current, value -> current.copy(showStatsOnConnect = value) }
         bindSwitch(R.id.row_wifi, swWifi) { current, value -> current.copy(wifiLowLatency = value) }
         bindSwitch(R.id.row_reconnect, swReconnect) { current, value -> current.copy(autoReconnect = value) }

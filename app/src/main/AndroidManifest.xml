@@ -55,11 +55,25 @@
             android:name=".viewer.ViewerActivity"
             android:exported="${viewerExported}"
             android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.viewer"
             android:theme="@style/Theme.DexVNC.Viewer"
             android:windowSoftInputMode="stateAlwaysHidden|adjustNothing"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|touchscreen|colorMode">
             <layout android:defaultWidth="1600dp" android:defaultHeight="900dp" android:minWidth="640dp" android:minHeight="400dp" />
+            <!-- Samsung DeX: 0 x 0 asks for a full-screen launch (developer.samsung.com/samsung-dex). -->
+            <meta-data android:name="com.samsung.android.dex.launchwidth" android:value="0" />
+            <meta-data android:name="com.samsung.android.dex.launchheight" android:value="0" />
         </activity>
+
+        <!-- Shortcut entry point: no window, opens the viewer maximized, then finishes.
+             Exported only in debug builds (scripts/deploy.sh uses am start). -->
+        <activity
+            android:name=".shortcut.ConnectActivity"
+            android:exported="${viewerExported}"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
 
         <service
             android:name=".session.SessionService"
