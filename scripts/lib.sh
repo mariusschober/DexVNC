@@ -71,6 +71,14 @@ need_cmd() {
 }
 
 # adb bound to the phone. Every adb call in scripts/ goes through here.
+# True when something on this Mac LISTENS on 127.0.0.1:PORT. Asks the kernel
+# (lsof) and never connects: a connection through the SSH forward reaches Xvnc,
+# and Xvnc black-marks EVERY connection that does not authenticate (5 marks
+# block 127.0.0.1 for all tunnel clients). Never use nc -z or banner reads here.
+port_listening() {
+  lsof -nP -iTCP:"$1" -sTCP:LISTEN -t >/dev/null 2>&1
+}
+
 adbx() {
   adb -s "$ANDROID_SERIAL" "$@"
 }

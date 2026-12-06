@@ -6,7 +6,7 @@
 #   scripts/tunnel.sh stop     close the SSH tunnel and remove the adb reverse
 #
 # Data path: phone 127.0.0.1:5901 -> adb reverse -> Mac 127.0.0.1:LOCAL_PORT_AGENT_DESKTOP
-#            -> SSH -L -> VPS 127.0.0.1:5901 (agent desktop, Xvnc :1).
+#            -> SSH forward -> VPS 127.0.0.1:5901 (agent desktop, Xvnc :1).
 # Only the agent desktop is tunnelled. The user's desktop is never touched.
 set -euo pipefail
 
@@ -41,9 +41,10 @@ master_up() {
   ssh -S "$SSH_CONTROL_SOCKET" -O check "$SSH_ALIAS_AGENT_DESKTOP" >/dev/null 2>&1
 }
 
-# True when the local end of the tunnel accepts connections.
+# True when the local end of the tunnel is listening (never connects: see
+# port_listening in lib.sh for why a probe would black-mark us on Xvnc).
 local_port_open() {
-  nc -z 127.0.0.1 "$LOCAL_PORT_AGENT_DESKTOP" >/dev/null 2>&1
+  port_listening "$LOCAL_PORT_AGENT_DESKTOP"
 }
 
 # True when adb sees the phone as ready (needs ANDROID_SERIAL).
@@ -52,7 +53,7 @@ phone_ready() {
 }
 
 cmd_agent() {
-  need_cmd ssh nc adb
+  need_cmd ssh lsof adb
   require_tunnel_vars
 
   if master_up; then
@@ -65,14 +66,25 @@ cmd_agent() {
     fi
     rm -f "$SSH_CONTROL_SOCKET"
     log "opening SSH tunnel via $SSH_ALIAS_AGENT_DESKTOP"
-    ssh -fN -M -S "$SSH_CONTROL_SOCKET" \
-      -o ExitOnForwardFailure=yes \
+    # ClearAllForwardings drops every forward from ~/.ssh/config (and the command
+    # line), so a LocalForward on the alias cannot collide with ours. The one
+    # forward we need is then added through the control socket.
+    # A session (sleep) instead of -N: sshd sets TCP_NODELAY only when a session
+    # starts. With -N, Nagle stays on server->client and small replies wait for
+    # the previous segment's ACK (about +1 RTT while updates stream).
+    ssh -f -M -S "$SSH_CONTROL_SOCKET" \
+      -o ClearAllForwardings=yes \
+      -o RequestTTY=no \
       -o ServerAliveInterval=15 \
       -o BatchMode=yes \
       -o ConnectTimeout=10 \
+      "$SSH_ALIAS_AGENT_DESKTOP" 'exec sleep 2147483647' </dev/null \
+      || die "SSH tunnel failed. Check that Tailscale is up on this Mac and that ssh reaches $SSH_ALIAS_AGENT_DESKTOP."
+    ssh -S "$SSH_CONTROL_SOCKET" -O forward \
       -L "$LOCAL_PORT_AGENT_DESKTOP:127.0.0.1:$AGENT_REMOTE_PORT" \
-      "$SSH_ALIAS_AGENT_DESKTOP" \
-      || die "SSH tunnel failed. Check that Tailscale is up on this Mac, that ssh reaches $SSH_ALIAS_AGENT_DESKTOP, and that ~/.ssh/config has no LocalForward for port $LOCAL_PORT_AGENT_DESKTOP on that alias (this script owns that forward)."
+      "$SSH_ALIAS_AGENT_DESKTOP" >/dev/null \
+      || { ssh -S "$SSH_CONTROL_SOCKET" -O exit "$SSH_ALIAS_AGENT_DESKTOP" >/dev/null 2>&1 || true
+           die "could not forward 127.0.0.1:$LOCAL_PORT_AGENT_DESKTOP to the agent desktop"; }
 
     tries=0
     until local_port_open; do
@@ -93,7 +105,7 @@ cmd_agent() {
 
 cmd_status() {
   local rc=0 list
-  need_cmd ssh nc
+  need_cmd ssh lsof
   require_tunnel_vars
 
   if master_up; then

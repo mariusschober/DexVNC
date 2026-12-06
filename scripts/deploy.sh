@@ -61,13 +61,13 @@ need_cmd adb
 need_device
 
 if [ -n "$connect" ]; then
-  need_cmd xxd nc wc
+  need_cmd xxd lsof wc
   [ -n "${LOCAL_PORT_AGENT_DESKTOP:-}" ] || die "LOCAL_PORT_AGENT_DESKTOP is not set in dev.env"
   [ -n "${VNC_PASSWD_FILE_AGENT:-}" ] || die "VNC_PASSWD_FILE_AGENT is not set in dev.env"
   [ -f "$VNC_PASSWD_FILE_AGENT" ] || die "agent password file not found (VNC_PASSWD_FILE_AGENT in dev.env)"
   size="$(wc -c < "$VNC_PASSWD_FILE_AGENT" | tr -d ' ')"
   [ "$size" = 8 ] || die "agent password file must be 8 bytes in vncpasswd format (found $size bytes)"
-  nc -z 127.0.0.1 "$LOCAL_PORT_AGENT_DESKTOP" >/dev/null 2>&1 \
+  port_listening "$LOCAL_PORT_AGENT_DESKTOP" \
     || die "nothing listens on 127.0.0.1:$LOCAL_PORT_AGENT_DESKTOP. Run scripts/tunnel.sh agent first."
 fi
 
