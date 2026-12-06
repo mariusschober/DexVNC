@@ -63,5 +63,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.recyclerview:recyclerview:1.4.0")
+    // SSH tunnel to VNC servers that listen on localhost only (see ssh/SshTunnel.kt).
+    implementation("com.github.mwiede:jsch:2.28.9")
     testImplementation("junit:junit:4.13.2")
 }
