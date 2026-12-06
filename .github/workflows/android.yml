@@ -42,6 +42,9 @@ jobs:
             "cmake;3.22.1" \
             "platforms;android-36"
 
+      - name: Script self-tests (no phone needed)
+        run: for t in scripts/test/*_test.sh; do bash "$t"; done
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 

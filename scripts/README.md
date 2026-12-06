@@ -19,6 +19,16 @@ non-zero id from `cmd display get-displays`. Nothing is printed when there is
 no external display, which means the default display. The parsers read stdin,
 so `scripts/test/display_parse_test.sh` can check them with saved text.
 
+`dev.env` holds the phone's USB serial. In DeX the phone's only USB-C port
+usually feeds the monitor, keyboard and mouse, so adb has to run over
+**Wireless debugging** (Developer options; pair once with `adb pair host:port`).
+On load, lib.sh swaps in the wireless entry of the same phone: the mDNS name
+`adb-<serial>-…._adb-tls-connect._tcp`, else any ready device whose
+`ro.serialno` is that serial (after a manual `adb connect`, for example over
+Tailscale). `adb reverse` works over the wireless link too.
+`scripts/test/adb_serial_test.sh` checks the parser. CI runs every
+`scripts/test/*_test.sh`.
+
 ## deploy.sh
 
 Builds, installs and launches the app. The launcher opens on the DeX display
