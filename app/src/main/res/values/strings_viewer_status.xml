@@ -44,7 +44,7 @@
     <string name="status_blocked_title">%1$s is pausing sign-ins</string>
     <string name="status_blocked_message">It saw too many sign-ins that didn\'t finish, so it turns new ones away for a short while. Wait about a minute, then try once.</string>
     <string name="status_unsupported_title">%1$s uses a sign-in DexVNC doesn\'t support</string>
-    <string name="status_unsupported_message">It asks for a user name, or for a sign-in method other than a password. In its screen-sharing settings, choose sign-in with a password (VncAuth), or TLS with a password.</string>
+    <string name="status_unsupported_message">It asks for a user name, or for a sign-in method other than a password. In its screen-sharing settings, allow sign-in with a VNC password (VncAuth).</string>
 
     <!-- Reaching the computer -->
     <string name="status_not_found_title">Can\'t find %1$s</string>

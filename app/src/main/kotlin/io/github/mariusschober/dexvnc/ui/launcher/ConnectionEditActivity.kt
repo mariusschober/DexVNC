@@ -212,7 +212,7 @@ class ConnectionEditActivity : AppCompatActivity() {
                 save(connect = existing == null)
                 true
             } else {
-                false
+                isEnterRelease(keyCode, event)
             }
         }
         etPassword.onTextChanged { typed ->
@@ -283,14 +283,22 @@ class ConnectionEditActivity : AppCompatActivity() {
             next?.requestFocus()
             true
         } else {
-            false
+            isEnterRelease(keyCode, event)
         }
     }
 
+    private fun isEnter(keyCode: Int): Boolean =
+        keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+
     private fun isEnterPress(keyCode: Int, event: KeyEvent): Boolean =
-        (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) &&
-            event.action == KeyEvent.ACTION_DOWN &&
-            event.repeatCount == 0
+        isEnter(keyCode) && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+
+    /**
+     * The release of an Enter whose press already moved focus arrives at the field that just got
+     * focus. Left to TextView, it runs that field's editor action and focus jumps a second field.
+     */
+    private fun isEnterRelease(keyCode: Int, event: KeyEvent): Boolean =
+        isEnter(keyCode) && event.action == KeyEvent.ACTION_UP
 
     private fun updateQualityVisibility() {
         qualityRow.visibility = if (autoQuality) View.GONE else View.VISIBLE
@@ -303,7 +311,7 @@ class ConnectionEditActivity : AppCompatActivity() {
     private fun updatePasswordHelper() {
         val saved = existing?.password != null
         tilPassword.helperText = when {
-            etPassword.text?.isNotEmpty() == true -> getString(R.string.edit_password_will_replace)
+            saved && etPassword.text?.isNotEmpty() == true -> getString(R.string.edit_password_will_replace)
             cbClearPassword.isChecked -> getString(R.string.edit_password_will_clear)
             saved -> getString(R.string.edit_password_unchanged)
             else -> getString(R.string.edit_password_none)

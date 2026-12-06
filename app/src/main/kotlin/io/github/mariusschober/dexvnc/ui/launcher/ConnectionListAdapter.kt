@@ -61,12 +61,16 @@ class ConnectionListAdapter(
             chipViewOnly.isVisible = connection.viewOnly
             chipQuality.isVisible = !connection.autoSelect
             chipQuality.text = context.getString(R.string.tile_chip_quality, connection.qualityLevel)
+            val now = System.currentTimeMillis()
             lastUsed.text = if (connection.lastUsed <= 0L) {
                 context.getString(R.string.tile_never_used)
+            } else if (now - connection.lastUsed < DateUtils.MINUTE_IN_MILLIS) {
+                // At minute resolution the platform would say "0 min. ago".
+                context.getString(R.string.tile_used_just_now)
             } else {
                 val relative = DateUtils.getRelativeTimeSpanString(
                     connection.lastUsed,
-                    System.currentTimeMillis(),
+                    now,
                     DateUtils.MINUTE_IN_MILLIS,
                     DateUtils.FORMAT_ABBREV_RELATIVE,
                 )
