@@ -145,8 +145,13 @@ Lessons that cost time and must not be relearned:
   own, and hides the system bars on connect. **Measured later the same day:**
   DeX ignored those launch bounds as well (task freeform 1038×702 at 411,40,
   `mLastNonFullscreenBounds` equal), so the remembered layout wins over
-  everything the app can ask for. Every window header has a full-screen button;
-  whether DeX remembers that choice per app is the next thing to check.
+  everything the app can ask for. Every window header has a full-screen button,
+  and DeX remembers that choice: after the owner clicked it once, the viewer
+  reopened full screen from the list and from a pinned home-screen shortcut.
+- **Wireless debugging drops while the phone is in use.** It went away three
+  times in one afternoon, once right after a Tailscale connection was made on
+  the phone. Re-enabling it needs no new pairing. Don't count on adb during a
+  real session; the VPS side (`journalctl -u ssh`, `ss`) can confirm a tunnel.
 - **The in-app SSH tunnel can be tested without touching the VPS.** Run a
   throwaway `sshd` as your own user on the Mac (`/usr/sbin/sshd -D -e -f CONFIG`
   with `ListenAddress 127.0.0.1`, `Port 2222`, `UsePAM no`, `StrictModes no`, and
