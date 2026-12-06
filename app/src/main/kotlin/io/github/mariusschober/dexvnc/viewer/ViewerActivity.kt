@@ -131,13 +131,12 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         statsVisible = AppSettingsStore.get(this).showStatsOnConnect
         SessionService.disconnectHandler = { main.post { disconnect() } }
 
-        target = resolveTarget(intent)
-        if (target == null) {
+        val t = resolveTarget(intent)
+        if (t == null) {
             showStatus(getString(R.string.viewer_no_target))
             return
         }
-        captureWanted = target!!.captureKeyboard
-        connect()
+        startTarget(t)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -146,8 +145,15 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         val t = resolveTarget(intent) ?: return
         if (t.host == target?.host && t.port == target?.port && state == NativeSession.STATE_CONNECTED) return
         teardownSession()
+        startTarget(t)
+    }
+
+    /** A new destination: reconnect bookkeeping starts over. Reconnects reuse [connect]. */
+    private fun startTarget(t: Target) {
         target = t
         captureWanted = t.captureKeyboard
+        everConnected = false
+        reconnectAttempt = 0
         connect()
     }
 
@@ -265,7 +271,6 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
         main.removeCallbacks(reconnect)
         teardownSession()
         userDisconnect = false
-        everConnected = false
         val s = NativeSession(this)
         session = s
         desktop.holder.surface?.takeIf { it.isValid }?.let { s.setSurface(it) }
@@ -304,7 +309,8 @@ class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
             NativeSession.STATE_AUTH_FAILED -> {
                 // Never retry automatically: repeated failures blacklist the client address.
                 endSession()
-                showStatus(getString(R.string.viewer_auth_failed, message ?: ""))
+                val blocked = message?.contains("Too many security failures") == true
+                showStatus(if (blocked) getString(R.string.viewer_blocked) else getString(R.string.viewer_auth_failed, message ?: ""))
             }
             NativeSession.STATE_DISCONNECTED, NativeSession.STATE_ERROR -> {
                 endSession()

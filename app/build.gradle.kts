@@ -27,12 +27,15 @@ android {
         debug {
             // Native code is always optimised: never judge latency on -O0.
             externalNativeBuild { cmake { arguments += "-DCMAKE_BUILD_TYPE=RelWithDebInfo" } }
+            // scripts/deploy.sh starts the viewer with `am start`, which needs an exported activity.
+            manifestPlaceholders["viewerExported"] = "true"
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("debug")
+            manifestPlaceholders["viewerExported"] = "false"
         }
     }
 

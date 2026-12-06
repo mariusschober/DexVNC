@@ -37,8 +37,7 @@ class DesktopView(context: Context, private val pointer: PointerTranslator) :
         isFocusable = true
         isFocusableInTouchMode = true
         defaultFocusHighlightEnabled = false
-        // Never show the soft keyboard for this view.
-        showSoftInputOnFocus = false
+        // No soft keyboard: a plain View is not a text editor (onCheckIsTextEditor() == false).
     }
 
     fun setFramebufferSize(width: Int, height: Int) {

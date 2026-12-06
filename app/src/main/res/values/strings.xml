@@ -7,6 +7,7 @@
     <string name="viewer_connecting">Connecting to %1$s…</string>
     <string name="viewer_authenticating">Authenticating…</string>
     <string name="viewer_auth_failed">Authentication failed: %1$s\n\nDexVNC does not retry automatically.\nCheck the password, then press Enter to try once more, or Esc to close.</string>
+    <string name="viewer_blocked">The server is refusing this address for a while (\"Too many security failures\").\n\nTigerVNC counts every connection that does not log in, not only wrong passwords. Wait a minute, then press Enter once.</string>
     <string name="viewer_connection_lost">Connection lost</string>
     <string name="viewer_reconnecting">%1$s\n\nReconnecting in %2$d s… (Enter: now, Esc: close)</string>
     <string name="viewer_disconnected">%1$s\n\nEnter reconnects, Esc closes.</string>
