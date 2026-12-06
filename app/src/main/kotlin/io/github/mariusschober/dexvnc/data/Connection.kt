@@ -153,7 +153,8 @@ private class PrefsConnectionStore(private val appContext: Context) : Connection
     }
 }
 
-private fun Connection.toStored(blob: String?): StoredConnection = StoredConnection(
+/** Maps for the store; [blob] is the encrypted password. Internal so JVM tests can check every field. */
+internal fun Connection.toStored(blob: String?): StoredConnection = StoredConnection(
     id = id,
     name = name,
     host = host,
@@ -165,9 +166,14 @@ private fun Connection.toStored(blob: String?): StoredConnection = StoredConnect
     remoteResize = remoteResize,
     captureKeyboard = captureKeyboard,
     lastUsed = lastUsed,
+    sshEnabled = sshEnabled,
+    sshHost = sshHost,
+    sshPort = sshPort,
+    sshUser = sshUser,
+    sshHostKey = sshHostKey,
 )
 
-private fun StoredConnection.toConnection(password: String?): Connection = Connection(
+internal fun StoredConnection.toConnection(password: String?): Connection = Connection(
     id = id,
     name = name,
     host = host,
@@ -179,4 +185,9 @@ private fun StoredConnection.toConnection(password: String?): Connection = Conne
     remoteResize = remoteResize,
     captureKeyboard = captureKeyboard,
     lastUsed = lastUsed,
+    sshEnabled = sshEnabled,
+    sshHost = sshHost,
+    sshPort = sshPort,
+    sshUser = sshUser,
+    sshHostKey = sshHostKey,
 )

@@ -2,7 +2,7 @@ package io.github.mariusschober.dexvnc.data
 
 /**
  * Persisted shape of one connection. [pw] is the encrypted password blob (see [SecretBox]) or
- * null. Plaintext passwords never reach this layer.
+ * null. Plaintext passwords never reach this layer. The ssh fields mirror [Connection].
  */
 data class StoredConnection(
     val id: Long,
@@ -16,6 +16,11 @@ data class StoredConnection(
     val remoteResize: Boolean = true,
     val captureKeyboard: Boolean = true,
     val lastUsed: Long = 0,
+    val sshEnabled: Boolean = false,
+    val sshHost: String = "",
+    val sshPort: Int = SshEndpoint.DEFAULT_PORT,
+    val sshUser: String = "",
+    val sshHostKey: String = "",
 )
 
 /**
@@ -66,6 +71,11 @@ object ConnectionJson {
         field("remoteResize", item.remoteResize.toString())
         field("captureKeyboard", item.captureKeyboard.toString())
         field("lastUsed", item.lastUsed.toString())
+        field("sshEnabled", item.sshEnabled.toString())
+        field("sshHost", jsonString(item.sshHost))
+        field("sshPort", item.sshPort.toString())
+        field("sshUser", jsonString(item.sshUser))
+        field("sshHostKey", jsonString(item.sshHostKey))
         append('}')
     }
 
@@ -109,6 +119,13 @@ object ConnectionJson {
             remoteResize = obj["remoteResize"] as? Boolean ?: true,
             captureKeyboard = obj["captureKeyboard"] as? Boolean ?: true,
             lastUsed = (obj["lastUsed"] as? Number)?.toLong() ?: 0L,
+            // Entries saved before the SSH tunnel existed have none of these keys: they keep the defaults.
+            sshEnabled = obj["sshEnabled"] as? Boolean ?: false,
+            sshHost = obj["sshHost"] as? String ?: "",
+            sshPort = (obj["sshPort"] as? Number)?.toLong()?.takeIf { it in 1L..65535L }?.toInt()
+                ?: SshEndpoint.DEFAULT_PORT,
+            sshUser = obj["sshUser"] as? String ?: "",
+            sshHostKey = obj["sshHostKey"] as? String ?: "",
         )
     }
 

@@ -20,6 +20,11 @@ class ConnectionJsonTest {
         remoteResize = false,
         captureKeyboard = false,
         lastUsed = 1_700_000_000_000L,
+        sshEnabled = true,
+        sshHost = "ssh.example.test",
+        sshPort = 2222,
+        sshUser = "alice",
+        sshHostKey = "SHA256:AAAA+/==",
     )
 
     private fun roundTrip(vararg items: StoredConnection): List<StoredConnection> =
@@ -59,7 +64,66 @@ class ConnectionJsonTest {
         assertTrue(json.startsWith("[{\"id\":7,\"name\":\"Desk \\\"main\\\""))
         assertTrue(json.contains("\"port\":5901"))
         assertTrue(json.contains("\"pw\":\"c2VjcmV0LWJsb2I=\""))
-        assertTrue(json.endsWith("\"lastUsed\":1700000000000}]"))
+        assertTrue(
+            json.endsWith(
+                "\"lastUsed\":1700000000000,\"sshEnabled\":true,\"sshHost\":\"ssh.example.test\"," +
+                    "\"sshPort\":2222,\"sshUser\":\"alice\",\"sshHostKey\":\"SHA256:AAAA+/==\"}]",
+            ),
+        )
+    }
+
+    @Test
+    fun sshFieldsRoundTripUnchanged() {
+        val tunnel = full.copy(id = 9, sshEnabled = false, sshHost = "10.0.0.7", sshPort = 22, sshUser = "bob", sshHostKey = "")
+        assertEquals(listOf(tunnel), roundTrip(tunnel))
+        val escaped = full.copy(sshHost = "odd\"host\\", sshUser = "a\tb", sshHostKey = "SHA256:\u0001x")
+        assertEquals(listOf(escaped), roundTrip(escaped))
+    }
+
+    @Test
+    fun entriesSavedBeforeSshHaveSshDefaults() {
+        val old = """[{"id":5,"name":"old","host":"127.0.0.1","port":5901,"pw":"blob","viewOnly":true,""" +
+            """"autoSelect":false,"qualityLevel":3,"remoteResize":false,"captureKeyboard":false,"lastUsed":12}]"""
+        assertEquals(
+            listOf(
+                StoredConnection(
+                    id = 5,
+                    name = "old",
+                    host = "127.0.0.1",
+                    port = 5901,
+                    pw = "blob",
+                    viewOnly = true,
+                    autoSelect = false,
+                    qualityLevel = 3,
+                    remoteResize = false,
+                    captureKeyboard = false,
+                    lastUsed = 12,
+                ),
+            ),
+            ConnectionJson.decode(old),
+        )
+    }
+
+    @Test
+    fun invalidSshPortFallsBackToPort22() {
+        for (value in listOf("0", "-1", "65536", "70000", "\"2222\"", "null", "\"x\"")) {
+            val text = """[{"id":1,"host":"h","sshPort":$value}]"""
+            assertEquals("sshPort $value", 22, ConnectionJson.decode(text).single().sshPort)
+        }
+        assertEquals(1, ConnectionJson.decode("""[{"id":1,"host":"h","sshPort":1}]""").single().sshPort)
+        assertEquals(65535, ConnectionJson.decode("""[{"id":1,"host":"h","sshPort":65535}]""").single().sshPort)
+        assertEquals(2222, ConnectionJson.decode("""[{"id":1,"host":"h","sshPort":2222.0}]""").single().sshPort)
+    }
+
+    @Test
+    fun wrongSshTypesFallBackToDefaults() {
+        val parsed = ConnectionJson.decode(
+            """[{"id":1,"host":"h","sshEnabled":"yes","sshHost":42,"sshUser":null,"sshHostKey":["x"]}]""",
+        ).single()
+        assertFalse(parsed.sshEnabled)
+        assertEquals("", parsed.sshHost)
+        assertEquals("", parsed.sshUser)
+        assertEquals("", parsed.sshHostKey)
     }
 
     @Test
