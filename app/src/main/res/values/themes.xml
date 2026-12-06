@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DexVNC" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#4FC3F7</item>
+        <item name="android:windowBackground">#101418</item>
+    </style>
+    <!-- Viewer: black, no animations, no system decorations of our own. -->
+    <style name="Theme.DexVNC.Viewer" parent="Theme.DexVNC">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+    </style>
+</resources>
