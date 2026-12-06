@@ -173,3 +173,26 @@ Lessons that cost time and must not be relearned:
 - **The phone may be shared with other tools.** Never `logcat -c` (read with
   `-T <device time>`), never `adb reverse --remove-all`, and check
   `mCurrentFocus` before injecting input.
+
+## 7. Design review without the phone or the VPS (2026-12-06)
+
+- **An emulator shows every screen without touching a real server.** A landscape
+  tablet AVD (1920×1080, 160 dpi) is close to a DeX window. Inside it the Mac's
+  loopback is `10.0.2.2`, so test servers can stay bound to `127.0.0.1`.
+- **A fake RFB server covers the problem screens.** About 150 lines of Python on
+  `127.0.0.1` speak RFB 3.8 with VncAuth and accept any response; a mode file
+  switches it between a static desktop, a wrong password, "Too many security
+  failures", hanging up after the version, and answering with HTTP. That gives
+  the connected, password, blocked, hung-up and not-VNC screens with no Xvnc and
+  no black marks. A non-routable address (`10.255.255.1`) gives "isn't
+  answering", a closed loopback port gives "Screen sharing isn't on".
+- **The SSH screens use the throwaway `sshd` from §6** with
+  `PermitOpen 127.0.0.1:<fake port>`: an unknown host key shows the trust
+  screen, a wrong pinned key shows "identity has changed", the emulator's key
+  missing from `authorized_keys` shows the key setup, a port outside
+  `PermitOpen` shows "can't reach screen sharing".
+- **Seed computers through `run-as`.** The emulator keyboard mangles injected
+  text, so write `shared_prefs/connections.xml` with
+  `adb shell run-as io.github.mariusschober.dexvnc` instead of typing.
+- **Hardware-key events need the keyboard source:** `input keyboard keyevent 138`
+  opens the F8 menu, `input keyevent 138` does nothing.

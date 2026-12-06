@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The screen the viewer shows while it connects and whenever it is not connected
+    (viewer/StatusPanel.kt, viewer/ConnectionProblems.kt). Voice rules: docs/design/README.md.
+    Every problem says what happened, why, and the one next step.
+-->
+<resources>
+    <!-- Connecting -->
+    <string name="status_connecting_title">Connecting to %1$s</string>
+    <string name="status_step_tunnel">Opening a secure tunnel to %1$s</string>
+    <string name="status_step_reach">Reaching the computer</string>
+    <string name="status_step_reach_ssh">Reaching screen sharing on the server</string>
+    <string name="status_step_sign_in">Signing in</string>
+    <string name="status_address_ssh">%1$s, through %2$s</string>
+
+    <!-- Actions. The key that triggers each one is shown under the buttons. -->
+    <string name="status_cancel">Cancel</string>
+    <string name="status_close">Close</string>
+    <string name="status_try_again">Try again</string>
+    <string name="status_try_again_in">Try again in %1$d s</string>
+    <string name="status_reconnect_now">Reconnect now</string>
+    <string name="status_connect">Connect</string>
+    <string name="status_edit">Edit computer</string>
+    <string name="status_change_password">Change password</string>
+    <string name="status_add_password">Add the password</string>
+    <string name="status_copy_key">Copy this phone\'s key</string>
+    <string name="status_trust">Trust and connect</string>
+    <string name="status_check_again">Check again</string>
+    <string name="status_details">Details: %1$s</string>
+
+    <!-- Nothing to connect to -->
+    <string name="status_no_target_title">Nothing to connect to</string>
+    <string name="status_no_target_message">This window was opened without a computer, or that computer was deleted. Open DexVNC to pick one.</string>
+
+    <!-- Saved from the editor without "and connect" -->
+    <string name="status_saved_title">Changes saved</string>
+    <string name="status_saved_message">Connect to %1$s with the new settings?</string>
+
+    <!-- Password -->
+    <string name="status_password_title">The password wasn\'t accepted</string>
+    <string name="status_password_message">%1$s turned down the screen-sharing password. Check it, then try again. DexVNC never retries a password by itself, because computers lock out a device after a few wrong tries.</string>
+    <string name="status_no_password_title">%1$s needs a password</string>
+    <string name="status_no_password_message">It asks for its screen-sharing password, and none is saved for it yet. Add the password, then connect.</string>
+    <string name="status_blocked_title">%1$s is pausing sign-ins</string>
+    <string name="status_blocked_message">It saw too many sign-ins that didn\'t finish, so it turns new ones away for a short while. Wait about a minute, then try once.</string>
+    <string name="status_unsupported_title">%1$s uses a sign-in DexVNC doesn\'t support</string>
+    <string name="status_unsupported_message">It asks for a user name, or for a sign-in method other than a password. In its screen-sharing settings, choose sign-in with a password (VncAuth), or TLS with a password.</string>
+
+    <!-- Reaching the computer -->
+    <string name="status_not_found_title">Can\'t find %1$s</string>
+    <string name="status_not_found_message">No computer answers to the name %1$s. Check the spelling of the address, or use its IP address instead.</string>
+    <string name="status_refused_title">Screen sharing isn\'t on</string>
+    <string name="status_refused_message">%1$s answered, but nothing is sharing its screen on port %2$d. Check that screen sharing (the VNC server) is running there, and that the screen number is right.</string>
+    <string name="status_no_answer_title">%1$s isn\'t answering</string>
+    <string name="status_no_answer_message">Check that it is switched on and online, and that this phone can reach it: on the same Wi-Fi at home or in the office, or through a VPN when you are away.</string>
+    <string name="status_not_vnc_title">That isn\'t screen sharing</string>
+    <string name="status_not_vnc_message">Something answered at %1$s, but it doesn\'t speak VNC. Check the port or screen number in the computer\'s settings.</string>
+    <string name="status_hung_up_title">%1$s closed the connection</string>
+    <string name="status_hung_up_message">It hung up before the desktop appeared. Its screen-sharing settings may limit who can connect, or the service was just restarting.</string>
+    <string name="status_ended_title">%1$s ended the session</string>
+    <string name="status_ended_message">Screen sharing on it stopped or restarted, or another viewer took over.</string>
+    <string name="status_lost_title">Connection to %1$s lost</string>
+    <string name="status_lost_message">The network between this phone and the computer dropped.</string>
+    <string name="status_failed_title">Couldn\'t connect to %1$s</string>
+    <string name="status_failed_message">Something unexpected went wrong. The details below may help.</string>
+    <string name="status_offline_title">This phone is offline</string>
+    <string name="status_offline_message">Connect it to Wi-Fi or mobile data, then try again.</string>
+    <string name="status_retrying">Trying again in %1$d s (attempt %2$d of %3$d).</string>
+
+    <!-- Secure tunnel (SSH) -->
+    <string name="status_trust_title">Is this really your server?</string>
+    <string name="status_trust_message">This is the first secure connection to %1$s. Run the command below on the server and compare: the fingerprint it prints must match the one shown here.</string>
+    <string name="status_trust_fingerprint">Fingerprint the server showed</string>
+    <string name="status_trust_command">Command to run on the server</string>
+    <string name="status_trust_command_value">ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub</string>
+    <string name="status_trust_note">DexVNC remembers this fingerprint and refuses any other server at this address.</string>
+    <string name="status_untrusted_title">Not connected</string>
+    <string name="status_untrusted_message">The server\'s fingerprint wasn\'t confirmed, so DexVNC didn\'t connect.</string>
+    <string name="status_changed_title">The server\'s identity has changed</string>
+    <string name="status_changed_message">%1$s no longer shows the fingerprint you confirmed. That is normal after a server is reinstalled, but it can also mean someone is intercepting the connection, so DexVNC didn\'t connect.</string>
+    <string name="status_changed_before">Confirmed before</string>
+    <string name="status_changed_now">Shown now</string>
+    <string name="status_changed_note">If you expected this, edit the computer and choose Forget next to the server identity.</string>
+    <string name="status_key_title">The server doesn\'t know this phone yet</string>
+    <string name="status_key_message">%1$s turned down this phone\'s key for the user %2$s. Copy the key and add it as a new line to ~/.ssh/authorized_keys of %2$s on the server. You only do this once.</string>
+    <string name="status_key_copied">Key copied. Paste it into authorized_keys on the server, then try again.</string>
+    <string name="status_forward_title">The server can\'t reach screen sharing</string>
+    <string name="status_forward_message">Signed in to %1$s, but it couldn\'t connect on to %2$s. Check that screen sharing (the VNC server) is running on the server at that address. If authorized_keys limits this key with permitopen, allow that address too.</string>
+    <string name="status_ssh_refused_title">%1$s doesn\'t accept secure tunnels</string>
+    <string name="status_ssh_refused_message">It answered, but nothing accepts SSH connections on port %1$d. Check the server address and its SSH port.</string>
+    <string name="status_ssh_failed_title">Couldn\'t open the secure tunnel</string>
+
+    <!-- Disconnect confirmation (Settings: Ask before disconnecting) -->
+    <string name="status_disconnect_title">Disconnect from %1$s?</string>
+    <string name="status_disconnect_message">The computer keeps running. You can connect again from the list at any time.</string>
+    <string name="status_disconnect_confirm">Disconnect</string>
+</resources>

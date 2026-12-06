@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- First run: what DexVNC is, one button, and how it works in three steps. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <io.github.mariusschober.dexvnc.ui.design.MaxWidthLinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:orientation="vertical"
+        app:columnMaxWidth="1000dp"
+        android:paddingStart="32dp"
+        android:paddingTop="24dp"
+        android:paddingEnd="32dp"
+        android:paddingBottom="32dp">
+
+        <FrameLayout
+            android:layout_width="220dp"
+            android:layout_height="160dp">
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_glow" />
+
+            <ImageView
+                android:layout_width="88dp"
+                android:layout_height="88dp"
+                android:layout_gravity="center"
+                android:elevation="8dp"
+                android:importantForAccessibility="no"
+                android:outlineProvider="background"
+                android:src="@drawable/logo_mark" />
+        </FrameLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center"
+            android:maxWidth="640dp"
+            android:text="@string/welcome_title"
+            android:textAppearance="@style/TextAppearance.DexVNC.Display" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:maxWidth="620dp"
+            android:text="@string/welcome_body"
+            android:textAppearance="@style/TextAppearance.DexVNC.Body"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="16sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_welcome_add"
+            style="@style/Widget.DexVNC.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:minHeight="52dp"
+            android:paddingStart="26dp"
+            android:paddingEnd="30dp"
+            android:text="@string/welcome_add"
+            android:textSize="16sp"
+            app:icon="@drawable/ic_add" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="44dp"
+            android:text="@string/welcome_how"
+            android:textAppearance="@style/TextAppearance.DexVNC.Section" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <include
+                android:id="@+id/welcome_step1"
+                layout="@layout/welcome_step"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1" />
+
+            <include
+                android:id="@+id/welcome_step2"
+                layout="@layout/welcome_step"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1" />
+
+            <include
+                android:id="@+id/welcome_step3"
+                layout="@layout/welcome_step"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1" />
+        </LinearLayout>
+    </io.github.mariusschober.dexvnc.ui.design.MaxWidthLinearLayout>
+</ScrollView>

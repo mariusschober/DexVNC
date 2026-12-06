@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adding or editing a computer. See the voice rules in docs/design/README.md. -->
+<resources>
+    <string name="edit_title_new">Add a computer</string>
+    <string name="edit_title_edit">Edit %1$s</string>
+    <string name="edit_back">Cancel</string>
+    <string name="edit_back_tooltip">Cancel (Esc)</string>
+    <string name="edit_not_found">That computer no longer exists.</string>
+    <string name="edit_save_failed">The password couldn\'t be protected, so nothing was saved.</string>
+
+    <!-- The computer -->
+    <string name="edit_section_computer">The computer</string>
+    <string name="edit_name_label">Name</string>
+    <string name="edit_name_placeholder">e.g. Office PC</string>
+    <string name="edit_name_help">How it appears in your list. Leave it empty to use the address.</string>
+
+    <!-- How to reach it -->
+    <string name="edit_section_route">How to reach it</string>
+    <string name="edit_route_direct">Direct</string>
+    <string name="edit_route_ssh">Secure tunnel (SSH)</string>
+    <string name="edit_route_direct_help">For a computer on the same network, or one that is open to the internet. The connection itself is not encrypted.</string>
+    <string name="edit_route_ssh_help">Recommended for servers on the internet. Everything is encrypted, and screen sharing stays closed to the outside.</string>
+
+    <string name="edit_server_label">Address</string>
+    <string name="edit_server_placeholder">192.168.1.20 or office.example.com</string>
+    <string name="edit_server_help">The computer\'s IP address or name. Add :1 for screen 1, or :5901 for a port.</string>
+    <string name="edit_server_preview">Connects to %1$s, port %2$d</string>
+    <string name="edit_server_label_ssh">Screen-sharing address on the server</string>
+    <string name="edit_server_ssh_default">127.0.0.1:5901</string>
+    <string name="edit_server_help_ssh">As seen from the server itself. Usually 127.0.0.1:5901, which is screen 1.</string>
+    <string name="edit_server_preview_ssh">The server connects to %1$s, port %2$d</string>
+
+    <string name="edit_ssh_server_label">Server</string>
+    <string name="edit_ssh_server_placeholder">server.example.com</string>
+    <string name="edit_ssh_server_help">The server you log in to with SSH. Add :port if it isn\'t 22.</string>
+    <string name="edit_ssh_user_label">User name</string>
+    <string name="edit_ssh_user_placeholder">e.g. ubuntu</string>
+    <string name="edit_ssh_user_help">The account you log in as on that server.</string>
+
+    <string name="edit_key_title">This phone\'s key</string>
+    <string name="edit_key_help">The server lets this phone in by its key. Add the key once to ~/.ssh/authorized_keys of this user.</string>
+    <string name="edit_key_loading">Loading…</string>
+    <string name="edit_key_unavailable">Not available. See Settings.</string>
+    <string name="edit_key_copy">Copy key</string>
+    <string name="edit_key_copied">Public key copied. Paste it into the server\'s authorized_keys file.</string>
+
+    <string name="edit_identity_none">Server identity: you confirm it on the first connection.</string>
+    <string name="edit_identity_pinned">Server identity confirmed: %1$s</string>
+    <string name="edit_identity_forget">Forget</string>
+    <string name="edit_identity_forget_tooltip">Confirm the server\'s identity again on the next connection</string>
+
+    <!-- Sign in -->
+    <string name="edit_section_sign_in">Sign in</string>
+    <string name="edit_password_label">Screen-sharing password</string>
+    <string name="edit_password_none">The VNC password set on that computer. Leave it empty if there is none.</string>
+    <string name="edit_password_unchanged">A password is saved. Type a new one only to replace it.</string>
+    <string name="edit_password_will_replace">The saved password will be replaced.</string>
+    <string name="edit_password_will_clear">The saved password will be removed.</string>
+    <string name="edit_clear_password">Remove the saved password</string>
+
+    <!-- Picture and control -->
+    <string name="edit_section_display">Picture and control</string>
+    <string name="edit_quality_title">Picture quality</string>
+    <string name="edit_quality_help">Automatic adapts to your connection. Choose a level if you prefer speed or sharpness.</string>
+    <string name="edit_quality_auto">Automatic</string>
+    <string name="edit_quality_custom">Custom</string>
+    <string name="edit_quality_faster">Faster</string>
+    <string name="edit_quality_sharper">Sharper</string>
+    <string name="edit_quality_value">Level %1$d of 9</string>
+    <string name="edit_resize_remote">Fit the computer\'s screen to this window</string>
+    <string name="edit_resize_remote_help">The remote desktop takes the size of this window, so text stays sharp.</string>
+    <string name="edit_capture_keyboard">Send all shortcuts to this computer</string>
+    <string name="edit_capture_keyboard_help">Alt+Tab, the Windows key and other shortcuts go to the computer instead of DeX while its window is in front.</string>
+    <string name="edit_view_only">Watch only</string>
+    <string name="edit_view_only_help">See the screen without sending your keyboard and mouse.</string>
+
+    <!-- Actions -->
+    <string name="edit_add">Add</string>
+    <string name="edit_add_connect">Add and connect</string>
+    <string name="edit_save">Save</string>
+    <string name="edit_save_connect">Save and connect</string>
+    <string name="edit_hint_save">Save</string>
+    <string name="edit_hint_save_connect">Save and connect</string>
+    <string name="edit_hint_cancel">Cancel</string>
+
+    <!-- Field errors -->
+    <string name="edit_ssh_server_empty">Enter the server\'s address.</string>
+    <string name="edit_ssh_server_port">The port must be a number from 1 to 65535.</string>
+    <string name="edit_ssh_server_suffix">Only :port may follow the ].</string>
+    <string name="edit_ssh_user_empty">Enter the user name.</string>
+    <string name="edit_ssh_user_invalid">A user name has no spaces, @ or :.</string>
+    <string name="hostport_error_empty">Enter the computer\'s address.</string>
+    <string name="hostport_error_spaces">Remove the spaces from the address.</string>
+    <string name="hostport_error_host">Use only letters, digits, dots, hyphens and underscores.</string>
+    <string name="hostport_error_ipv6">That isn\'t a valid IPv6 address. Put it in [brackets] to add a port.</string>
+    <string name="hostport_error_bracket">Add the closing ] after the IPv6 address.</string>
+    <string name="hostport_error_suffix">Only :port or ::port may follow the ].</string>
+    <string name="hostport_error_missing_port">Enter a number after the colon.</string>
+    <string name="hostport_error_port">The port must be 1 to 65535. After a single colon, 0 to 99 means a screen number.</string>
+</resources>

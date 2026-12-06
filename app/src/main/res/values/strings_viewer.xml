@@ -1,16 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="viewer_menu_title">Viewer menu</string>
-    <string name="viewer_menu_fullscreen">Fullscreen</string>
-    <string name="viewer_menu_exit_fullscreen">Exit fullscreen</string>
-    <string name="viewer_menu_capture">Capture system shortcuts</string>
-    <string name="viewer_menu_release_capture">Release keyboard capture</string>
+    <string name="viewer_menu_title">DexVNC</string>
+    <string name="viewer_menu_connected">Connected</string>
+    <string name="viewer_menu_connected_to">Connected · %1$s</string>
+    <string name="viewer_menu_section_view">View</string>
+    <string name="viewer_menu_section_keyboard">Keyboard</string>
+    <string name="viewer_menu_section_connection">Connection</string>
+
+    <string name="viewer_menu_fullscreen">Full screen</string>
+    <string name="viewer_menu_fullscreen_sub">Hide the DeX taskbar and window frame</string>
+    <string name="viewer_menu_exit_fullscreen">Leave full screen</string>
+    <string name="viewer_menu_exit_fullscreen_sub">Back to a normal window</string>
+
+    <string name="viewer_menu_show_stats">Show connection stats</string>
+    <string name="viewer_menu_hide_stats">Hide connection stats</string>
+    <string name="viewer_menu_stats_sub">Frame rate, delay and data rate</string>
+
+    <string name="viewer_menu_refresh">Redraw the screen</string>
+    <string name="viewer_menu_refresh_sub">If something looks out of date</string>
+
+    <string name="viewer_menu_capture">Send all shortcuts to this computer</string>
+    <string name="viewer_menu_capture_sub">Right now Alt+Tab and the Windows key go to DeX</string>
+    <string name="viewer_menu_release_capture">Give shortcuts back to DeX</string>
+    <string name="viewer_menu_release_capture_sub">Right now Alt+Tab and the Windows key go to this computer</string>
+
     <string name="viewer_menu_ctrl_alt_del">Send Ctrl+Alt+Del</string>
     <string name="viewer_menu_send_f8">Send F8</string>
-    <string name="viewer_menu_show_stats">Show performance overlay</string>
-    <string name="viewer_menu_hide_stats">Hide performance overlay</string>
-    <string name="viewer_menu_latency">Measure latency</string>
-    <string name="viewer_menu_refresh">Refresh screen</string>
+    <string name="viewer_menu_send_f8_sub">F8 opens this menu, so it never reaches the computer otherwise</string>
+
+    <string name="viewer_menu_latency">Measure delay</string>
+    <string name="viewer_menu_latency_sub">How long a key press takes to show up</string>
+
     <string name="viewer_menu_disconnect">Disconnect</string>
-    <string name="viewer_menu_hint">Up/Down and Enter, or a letter. Esc or F8 closes.</string>
+    <string name="viewer_menu_disconnect_sub">Close the connection and this window</string>
+
+    <string name="viewer_menu_hint_move">Move</string>
+    <string name="viewer_menu_hint_choose">Choose</string>
+    <string name="viewer_menu_hint_close">Close</string>
 </resources>

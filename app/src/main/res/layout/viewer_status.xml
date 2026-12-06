@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The viewer's status screen: shown while connecting and whenever there is no session.
+    Driven by viewer/StatusPanel.kt; one StatusPanel.Model fills every view here.
+-->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/status_panel"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
+    android:fillViewport="true">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <io.github.mariusschober.dexvnc.ui.design.MaxWidthLinearLayout
+            android:id="@+id/status_column"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingStart="32dp"
+            android:paddingTop="40dp"
+            android:paddingEnd="32dp"
+            android:paddingBottom="40dp"
+            app:columnMaxWidth="600dp">
+
+            <!-- The computer's own avatar, with a ring while connecting or a badge when it needs you. -->
+            <FrameLayout
+                android:layout_width="168dp"
+                android:layout_height="168dp">
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_glow"
+                    android:importantForAccessibility="no" />
+
+                <com.google.android.material.progressindicator.CircularProgressIndicator
+                    android:id="@+id/status_progress"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:indeterminate="true"
+                    android:importantForAccessibility="no"
+                    app:indicatorColor="?attr/colorPrimary"
+                    app:indicatorSize="104dp"
+                    app:trackColor="?attr/colorSurfaceContainerHigh"
+                    app:trackCornerRadius="2dp"
+                    app:trackThickness="3dp" />
+
+                <TextView
+                    android:id="@+id/status_avatar"
+                    android:layout_width="76dp"
+                    android:layout_height="76dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_avatar_large"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:textAppearance="@style/TextAppearance.DexVNC.Display"
+                    android:textSize="32sp"
+                    tools:text="O" />
+
+                <ImageView
+                    android:id="@+id/status_badge"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_gravity="center"
+                    android:layout_marginStart="34dp"
+                    android:layout_marginTop="34dp"
+                    android:importantForAccessibility="no"
+                    android:padding="7dp"
+                    android:visibility="gone"
+                    tools:src="@drawable/ic_key"
+                    tools:visibility="visible" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/status_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:accessibilityHeading="true"
+                android:accessibilityLiveRegion="polite"
+                android:gravity="center"
+                android:textAppearance="@style/TextAppearance.DexVNC.Headline"
+                android:textSize="26sp"
+                tools:text="Connecting to Office PC" />
+
+            <TextView
+                android:id="@+id/status_subtitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:textAppearance="@style/TextAppearance.DexVNC.Mono"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                tools:text="192.168.1.20 · screen 1" />
+
+            <TextView
+                android:id="@+id/status_message"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:maxWidth="540dp"
+                android:textAppearance="@style/TextAppearance.DexVNC.Body"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="16sp"
+                tools:text="Office PC turned down the screen-sharing password. Check it, then try again." />
+
+            <!-- Connecting: one row per stage, so a stall shows where it is. -->
+            <LinearLayout
+                android:id="@+id/status_steps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="28dp"
+                android:minWidth="300dp"
+                android:orientation="vertical" />
+
+            <!-- Fingerprints, commands: anything to compare or copy. -->
+            <LinearLayout
+                android:id="@+id/status_details"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/status_note"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:drawablePadding="8dp"
+                android:gravity="center"
+                android:textAppearance="@style/TextAppearance.DexVNC.Help"
+                tools:text="DexVNC remembers this fingerprint." />
+
+            <LinearLayout
+                android:id="@+id/status_actions"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="32dp"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/status_quiet"
+                    style="@style/Widget.DexVNC.Button.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    tools:text="Close" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/status_secondary"
+                    style="@style/Widget.DexVNC.Button.Tonal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    tools:text="Try again" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/status_primary"
+                    style="@style/Widget.DexVNC.Button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    tools:text="Change password" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/status_hints"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+
+            <TextView
+                android:id="@+id/status_technical"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="28dp"
+                android:gravity="center"
+                android:maxWidth="540dp"
+                android:textAppearance="@style/TextAppearance.DexVNC.Mono"
+                android:textColor="?attr/colorOutline"
+                android:textIsSelectable="true"
+                android:textSize="12sp"
+                tools:text="Details: Cannot connect to 192.168.1.20:5901: Connection refused" />
+        </io.github.mariusschober.dexvnc.ui.design.MaxWidthLinearLayout>
+    </FrameLayout>
+</ScrollView>

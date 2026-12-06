@@ -4,8 +4,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -13,21 +16,27 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
+import io.github.mariusschober.dexvnc.BuildConfig
 import io.github.mariusschober.dexvnc.R
 import io.github.mariusschober.dexvnc.data.AppSettings
 import io.github.mariusschober.dexvnc.data.AppSettingsStore
 import io.github.mariusschober.dexvnc.data.Connection
 import io.github.mariusschober.dexvnc.data.ConnectionStores
-import io.github.mariusschober.dexvnc.data.HostPort
 import io.github.mariusschober.dexvnc.ssh.SshKeys
+import io.github.mariusschober.dexvnc.ui.design.ConnectionLook
+import io.github.mariusschober.dexvnc.ui.design.KeyHint
+import io.github.mariusschober.dexvnc.ui.design.DialogLook
+import io.github.mariusschober.dexvnc.ui.design.KeyHints
 import java.util.concurrent.Executors
 
 /**
- * App settings. Every change is saved immediately. Esc closes the dropdown if it is open,
- * otherwise the screen.
+ * App settings, as one scrolling page: what happens when you connect, speed and display,
+ * this phone's SSH key, the keyboard shortcuts, and the version. Every change is saved
+ * immediately. Esc closes the dropdown if it is open, otherwise the screen.
  *
- * The SSH key section shows this phone's public key. The Keystore calls run on a background
- * thread, and the buttons stay disabled until the key is loaded.
+ * Each switch row toggles its switch when the row is clicked or activated from the keyboard.
+ * The SSH key is loaded on a background thread (the Keystore calls can block), and its buttons
+ * stay disabled until the key is ready.
  */
 class SettingsActivity : AppCompatActivity() {
 
@@ -43,7 +52,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var btnSshShare: MaterialButton
     private lateinit var btnSshNew: MaterialButton
 
-    /** Dropdown entries in display order. Index 0 is "Off" (null). */
+    /** Dropdown entries in display order. Index 0 is "None" (null). */
     private var choices: List<Connection?> = emptyList()
 
     /** The loaded key; null while it is being created and after a failed load. */
@@ -86,7 +95,15 @@ class SettingsActivity : AppCompatActivity() {
         btnSshCopy.setOnClickListener { sshKey?.let { copyPublicKey(it) } }
         btnSshShare.setOnClickListener { sshKey?.let { sharePublicKey(it) } }
         btnSshNew.setOnClickListener { confirmNewKey() }
-        findViewById<MaterialButton>(R.id.btn_done).setOnClickListener { finish() }
+        findViewById<MaterialButton>(R.id.btn_back).setOnClickListener { finish() }
+
+        findViewById<TextView>(R.id.tv_about_title).text =
+            getString(R.string.settings_about_title, BuildConfig.VERSION_NAME)
+        renderShortcuts()
+        KeyHints.render(
+            findViewById<LinearLayout>(R.id.settings_hints),
+            listOf(KeyHint("Esc", getString(R.string.settings_hint_back))),
+        )
         loadSshKey(regenerate = false)
     }
 
@@ -120,9 +137,9 @@ class SettingsActivity : AppCompatActivity() {
         choices = listOf<Connection?>(null) + ConnectionStores.get(this).list()
         val labels = choices.map { connection ->
             if (connection == null) {
-                getString(R.string.settings_connect_off)
+                getString(R.string.settings_launch_off)
             } else {
-                getString(R.string.settings_connection_label, connection.name, HostPort.format(connection.host, connection.port))
+                getString(R.string.settings_launch_item, connection.name, ConnectionLook.address(this, connection))
             }
         }
         dropdownConnectOnLaunch.setSimpleItems(labels.toTypedArray())
@@ -148,6 +165,27 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    /** Fills the two shortcut lists: the list screen on the left, a remote screen on the right. */
+    private fun renderShortcuts() {
+        renderShortcutList(findViewById(R.id.keys_list), LIST_SHORTCUTS)
+        renderShortcutList(findViewById(R.id.keys_session), SESSION_SHORTCUTS)
+    }
+
+    private fun renderShortcutList(container: LinearLayout, lines: List<Pair<List<String>, Int>>) {
+        lines.forEachIndexed { index, (keys, labelRes) ->
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            KeyHints.render(line, listOf(KeyHint(keys, getString(labelRes))))
+            container.addView(
+                line,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                    .apply { if (index > 0) topMargin = dp(8) },
+            )
+        }
+    }
+
     /** Loads the key, or replaces it when [regenerate] is set. The result lands on the main thread. */
     private fun loadSshKey(regenerate: Boolean) {
         sshKey = null
@@ -164,7 +202,7 @@ class SettingsActivity : AppCompatActivity() {
         outcome.onSuccess { info ->
             sshKey = info
             tvSshFingerprint.text = info.fingerprint
-            // "unknown": the Keystore did not say; better no line than a wrong one.
+            // "unknown": the Keystore did not say; better no chip than a wrong one.
             val storage = storageRes(info.storage)
             if (storage != null) tvSshStorage.setText(storage)
             tvSshStorage.visibility = if (storage != null) View.VISIBLE else View.GONE
@@ -174,7 +212,7 @@ class SettingsActivity : AppCompatActivity() {
             tvSshFingerprint.text = getString(R.string.settings_ssh_unavailable, error.javaClass.simpleName)
             tvSshStorage.visibility = View.GONE
             setSshButtonsEnabled(false)
-            // A broken key entry is replaced by creating a new one: keep that way out open.
+            // A broken key entry is replaced by creating a new one: keep that way open.
             btnSshNew.isEnabled = true
         }
     }
@@ -211,10 +249,40 @@ class SettingsActivity : AppCompatActivity() {
             .setMessage(R.string.settings_ssh_new_message)
             .setNegativeButton(R.string.common_cancel, null)
             .setPositiveButton(R.string.settings_ssh_new_confirm) { _, _ -> loadSshKey(regenerate = true) }
+            .create()
+            .also { DialogLook.polish(it, destructive = true) }
             .show()
     }
 
     private fun update(change: (AppSettings) -> AppSettings) {
         AppSettingsStore.set(this, change(AppSettingsStore.get(this)))
+    }
+
+    private fun dp(value: Int): Int = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_DIP,
+        value.toFloat(),
+        resources.displayMetrics,
+    ).toInt()
+
+    private companion object {
+        /** Shortcuts on the list screen: keys to press, and what they do. */
+        val LIST_SHORTCUTS: List<Pair<List<String>, Int>> = listOf(
+            listOf("Enter") to R.string.settings_key_connect,
+            listOf("E") to R.string.settings_key_edit,
+            listOf("Del") to R.string.settings_key_delete,
+            listOf("Shift", "F10") to R.string.settings_key_more,
+            listOf("Ctrl", "N") to R.string.settings_key_add,
+            listOf("Ctrl", ",") to R.string.settings_key_settings,
+            listOf("Ctrl", "Q") to R.string.settings_key_quit,
+        )
+
+        /** Shortcuts on a remote screen, all behind F8. */
+        val SESSION_SHORTCUTS: List<Pair<List<String>, Int>> = listOf(
+            listOf("F8") to R.string.settings_key_menu,
+            listOf("F8", "F") to R.string.settings_key_fullscreen,
+            listOf("F8", "K") to R.string.settings_key_capture,
+            listOf("F8", "C") to R.string.settings_key_cad,
+            listOf("F8", "D") to R.string.settings_key_disconnect,
+        )
     }
 }

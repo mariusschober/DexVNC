@@ -1,287 +1,642 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Add or edit a computer: four cards in the order a newcomer thinks about it.
+    The computer (its name), how to reach it (direct or through SSH), sign in (password),
+    picture and control (everything optional).
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/editor_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
     android:orientation="vertical">
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="8dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_back"
+            style="@style/Widget.DexVNC.IconButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/edit_back"
+            android:tooltipText="@string/edit_back_tooltip"
+            app:icon="@drawable/ic_arrow_back" />
+
+        <TextView
+            android:id="@+id/edit_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="@style/TextAppearance.DexVNC.Headline"
+            tools:text="Add a computer" />
+    </LinearLayout>
+
     <ScrollView
+        android:id="@+id/editor_scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:fillViewport="true">
 
-        <LinearLayout
+        <io.github.mariusschober.dexvnc.ui.design.MaxWidthLinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingHorizontal="24dp"
-            android:paddingVertical="20dp">
+            android:paddingStart="24dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="32dp"
+            app:columnMaxWidth="760dp">
 
+            <!-- 1. The computer -->
             <TextView
-                android:id="@+id/edit_title"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:textAppearance="?attr/textAppearanceHeadlineSmall"
-                android:textColor="?attr/colorOnSurface"
-                android:textStyle="bold" />
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/til_name"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="@string/edit_name_label">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/et_name"
-                    android:importantForAutofill="no"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionNext"
-                    android:inputType="text"
-                    android:maxLines="1" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/til_server"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                style="@style/Widget.DexVNC.SectionTitle"
                 android:layout_marginTop="12dp"
-                android:hint="@string/edit_server_label"
-                app:helperText="@string/edit_server_help">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/et_server"
-                    android:importantForAutofill="no"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionNext"
-                    android:inputType="text|textNoSuggestions"
-                    android:maxLines="1" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/til_password"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:hint="@string/edit_password_label"
-                app:endIconMode="password_toggle">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/et_password"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionDone"
-                    android:inputType="textPassword"
-                    android:maxLines="1" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.checkbox.MaterialCheckBox
-                android:id="@+id/cb_clear_password"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/edit_clear_password"
-                android:visibility="gone" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/sw_ssh"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="@string/edit_ssh_label" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="56dp"
-                android:text="@string/edit_ssh_help"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                android:text="@string/edit_section_computer" />
 
             <LinearLayout
-                android:id="@+id/ssh_fields"
+                style="@style/Widget.DexVNC.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingStart="48dp"
-                android:visibility="gone">
+                android:padding="20dp">
 
                 <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/til_ssh_server"
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    android:id="@+id/til_name"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:hint="@string/edit_ssh_server_label"
-                    app:helperText="@string/edit_ssh_server_help">
+                    android:hint="@string/edit_name_label"
+                    app:helperText="@string/edit_name_help"
+                    app:placeholderText="@string/edit_name_placeholder"
+                    app:startIconDrawable="@drawable/ic_desktop">
 
                     <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/et_ssh_server"
-                        android:importantForAutofill="no"
+                        android:id="@+id/et_name"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:imeOptions="actionNext"
-                        android:inputType="text|textNoSuggestions"
-                        android:maxLines="1" />
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/til_ssh_user"
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:hint="@string/edit_ssh_user_label"
-                    app:helperText="@string/edit_ssh_user_help">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/et_ssh_user"
                         android:importantForAutofill="no"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:imeOptions="actionNext"
-                        android:inputType="text|textNoSuggestions"
+                        android:inputType="textCapSentences"
                         android:maxLines="1" />
                 </com.google.android.material.textfield.TextInputLayout>
+            </LinearLayout>
 
-                <LinearLayout
+            <!-- 2. How to reach it -->
+            <TextView
+                style="@style/Widget.DexVNC.SectionTitle"
+                android:text="@string/edit_section_route" />
+
+            <LinearLayout
+                style="@style/Widget.DexVNC.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="20dp">
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/tg_route"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    app:checkedButton="@id/btn_route_direct">
 
-                    <TextView
-                        android:id="@+id/tv_ssh_hostkey"
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_route_direct"
+                        style="@style/Widget.DexVNC.Segment"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:textAppearance="?attr/textAppearanceBodySmall"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
+                        android:text="@string/edit_route_direct"
+                        app:icon="@drawable/ic_desktop" />
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_forget_hostkey"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
+                        android:id="@+id/btn_route_ssh"
+                        style="@style/Widget.DexVNC.Segment"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="@string/edit_ssh_forget" />
+                        android:layout_weight="1"
+                        android:text="@string/edit_route_ssh"
+                        app:icon="@drawable/ic_lock" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <TextView
+                    android:id="@+id/tv_route_help"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:textAppearance="@style/TextAppearance.DexVNC.Help"
+                    tools:text="@string/edit_route_direct_help" />
+
+                <!-- Through SSH: the server and the login come first. -->
+                <LinearLayout
+                    android:id="@+id/ssh_fields"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/til_ssh_server"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="18dp"
+                        android:hint="@string/edit_ssh_server_label"
+                        app:helperText="@string/edit_ssh_server_help"
+                        app:placeholderText="@string/edit_ssh_server_placeholder"
+                        app:startIconDrawable="@drawable/ic_server">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/et_ssh_server"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:imeOptions="actionNext"
+                            android:importantForAutofill="no"
+                            android:inputType="textUri|textNoSuggestions"
+                            android:maxLines="1" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/til_ssh_user"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:hint="@string/edit_ssh_user_label"
+                        app:helperText="@string/edit_ssh_user_help"
+                        app:placeholderText="@string/edit_ssh_user_placeholder"
+                        app:startIconDrawable="@drawable/ic_person">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/et_ssh_user"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:imeOptions="actionNext"
+                            android:importantForAutofill="no"
+                            android:inputType="text|textNoSuggestions"
+                            android:maxLines="1" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                </LinearLayout>
+
+                <!-- The VNC address: the computer itself, or as seen from the SSH server. -->
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/til_server"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:hint="@string/edit_server_label"
+                    app:helperText="@string/edit_server_help"
+                    app:placeholderText="@string/edit_server_placeholder"
+                    app:startIconDrawable="@drawable/ic_desktop">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/et_server"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionNext"
+                        android:importantForAutofill="no"
+                        android:inputType="textUri|textNoSuggestions"
+                        android:maxLines="1" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <!-- Through SSH: what the server needs from this phone, and who the server is. -->
+                <LinearLayout
+                    android:id="@+id/ssh_trust"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:background="@drawable/bg_inset"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="14dp">
+
+                        <ImageView
+                            style="@style/Widget.DexVNC.RowIcon"
+                            android:layout_marginEnd="14dp"
+                            android:src="@drawable/ic_key" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/edit_key_title"
+                                android:textAppearance="@style/TextAppearance.DexVNC.TitleSmall"
+                                android:textSize="15sp" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/edit_key_help"
+                                android:textAppearance="@style/TextAppearance.DexVNC.Help" />
+
+                            <TextView
+                                android:id="@+id/tv_phone_key"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:ellipsize="middle"
+                                android:maxLines="1"
+                                android:text="@string/edit_key_loading"
+                                android:textAppearance="@style/TextAppearance.DexVNC.Mono"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_copy_key"
+                            style="@style/Widget.DexVNC.Button.Tonal"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:enabled="false"
+                            android:text="@string/edit_key_copy"
+                            app:icon="@drawable/ic_copy" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="14dp">
+
+                        <ImageView
+                            style="@style/Widget.DexVNC.RowIcon"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_marginEnd="16dp"
+                            android:src="@drawable/ic_shield" />
+
+                        <TextView
+                            android:id="@+id/tv_ssh_hostkey"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:textAppearance="@style/TextAppearance.DexVNC.Help"
+                            tools:text="@string/edit_identity_none" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_forget_hostkey"
+                            style="@style/Widget.DexVNC.Button.Text"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:text="@string/edit_identity_forget"
+                            android:tooltipText="@string/edit_identity_forget_tooltip" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/sw_view_only"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="@string/edit_view_only" />
-
+            <!-- 3. Sign in -->
             <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="56dp"
-                android:text="@string/edit_view_only_help"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/sw_auto_quality"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/edit_auto_quality" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="56dp"
-                android:text="@string/edit_auto_quality_help"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                style="@style/Widget.DexVNC.SectionTitle"
+                android:text="@string/edit_section_sign_in" />
 
             <LinearLayout
-                android:id="@+id/quality_row"
+                style="@style/Widget.DexVNC.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingStart="48dp"
-                android:paddingEnd="8dp"
-                android:visibility="gone">
+                android:padding="20dp">
 
-                <TextView
-                    android:id="@+id/tv_quality"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="?attr/textAppearanceLabelLarge"
-                    android:textColor="?attr/colorOnSurface" />
-
-                <com.google.android.material.slider.Slider
-                    android:id="@+id/slider_quality"
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/til_password"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:stepSize="1"
-                    android:valueFrom="0"
-                    android:valueTo="9" />
+                    android:hint="@string/edit_password_label"
+                    app:endIconMode="password_toggle"
+                    app:startIconDrawable="@drawable/ic_lock">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/et_password"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionDone"
+                        android:importantForAutofill="no"
+                        android:inputType="textPassword"
+                        android:maxLines="1" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/cb_clear_password"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/edit_clear_password"
+                    android:visibility="gone" />
             </LinearLayout>
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/sw_remote_resize"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/edit_resize_remote" />
-
+            <!-- 4. Picture and control: all optional. -->
             <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="56dp"
-                android:text="@string/edit_resize_remote_help"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                style="@style/Widget.DexVNC.SectionTitle"
+                android:text="@string/edit_section_display" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/sw_capture_keyboard"
+            <LinearLayout
+                style="@style/Widget.DexVNC.Card"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/edit_capture_keyboard" />
+                android:layout_height="wrap_content">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="56dp"
-                android:text="@string/edit_capture_keyboard_help"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-        </LinearLayout>
+                <LinearLayout
+                    style="@style/Widget.DexVNC.Row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="top">
+
+                    <ImageView
+                        style="@style/Widget.DexVNC.RowIcon"
+                        android:layout_marginTop="2dp"
+                        android:src="@drawable/ic_image" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/edit_quality_title"
+                            android:textAppearance="@style/TextAppearance.DexVNC.TitleSmall" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/edit_quality_help"
+                            android:textAppearance="@style/TextAppearance.DexVNC.Help" />
+
+                        <com.google.android.material.button.MaterialButtonToggleGroup
+                            android:id="@+id/tg_quality"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            app:checkedButton="@id/btn_quality_auto">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_quality_auto"
+                                style="@style/Widget.DexVNC.Segment"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:minWidth="128dp"
+                                android:text="@string/edit_quality_auto" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_quality_custom"
+                                style="@style/Widget.DexVNC.Segment"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:minWidth="128dp"
+                                android:text="@string/edit_quality_custom" />
+                        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                        <LinearLayout
+                            android:id="@+id/quality_row"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="vertical"
+                            android:visibility="gone"
+                            tools:visibility="visible">
+
+                            <TextView
+                                android:id="@+id/tv_quality"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textAppearance="@style/TextAppearance.DexVNC.Section"
+                                tools:text="Level 6 of 9" />
+
+                            <com.google.android.material.slider.Slider
+                                android:id="@+id/slider_quality"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:stepSize="1"
+                                android:valueFrom="0"
+                                android:valueTo="9"
+                                app:labelBehavior="gone" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp">
+
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/edit_quality_faster"
+                                    android:textAppearance="@style/TextAppearance.DexVNC.Label" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/edit_quality_sharper"
+                                    android:textAppearance="@style/TextAppearance.DexVNC.Label" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <View style="@style/Widget.DexVNC.RowDivider" />
+
+                <LinearLayout
+                    android:id="@+id/row_remote_resize"
+                    style="@style/Widget.DexVNC.Row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <ImageView
+                        style="@style/Widget.DexVNC.RowIcon"
+                        android:src="@drawable/ic_fit" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/edit_resize_remote"
+                            android:textAppearance="@style/TextAppearance.DexVNC.TitleSmall" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/edit_resize_remote_help"
+                            android:textAppearance="@style/TextAppearance.DexVNC.Help" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/sw_remote_resize"
+                        style="@style/Widget.DexVNC.RowSwitch" />
+                </LinearLayout>
+
+                <View style="@style/Widget.DexVNC.RowDivider" />
+
+                <LinearLayout
+                    android:id="@+id/row_capture_keyboard"
+                    style="@style/Widget.DexVNC.Row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <ImageView
+                        style="@style/Widget.DexVNC.RowIcon"
+                        android:src="@drawable/ic_keyboard" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/edit_capture_keyboard"
+                            android:textAppearance="@style/TextAppearance.DexVNC.TitleSmall" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/edit_capture_keyboard_help"
+                            android:textAppearance="@style/TextAppearance.DexVNC.Help" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/sw_capture_keyboard"
+                        style="@style/Widget.DexVNC.RowSwitch" />
+                </LinearLayout>
+
+                <View style="@style/Widget.DexVNC.RowDivider" />
+
+                <LinearLayout
+                    android:id="@+id/row_view_only"
+                    style="@style/Widget.DexVNC.Row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <ImageView
+                        style="@style/Widget.DexVNC.RowIcon"
+                        android:src="@drawable/ic_visibility" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/edit_view_only"
+                            android:textAppearance="@style/TextAppearance.DexVNC.TitleSmall" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/edit_view_only_help"
+                            android:textAppearance="@style/TextAppearance.DexVNC.Help" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/sw_view_only"
+                        style="@style/Widget.DexVNC.RowSwitch" />
+                </LinearLayout>
+            </LinearLayout>
+        </io.github.mariusschober.dexvnc.ui.design.MaxWidthLinearLayout>
     </ScrollView>
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/colorOutlineVariant" />
+
+    <!-- Action bar: the keys on the left, the buttons on the right. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="end|center_vertical"
+        android:background="?attr/colorSurfaceContainerLow"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="24dp"
-        android:paddingVertical="12dp">
+        android:paddingStart="28dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="10dp">
+
+        <HorizontalScrollView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/editor_hints"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_cancel"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.DexVNC.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:text="@string/edit_cancel" />
+            android:layout_marginStart="16dp"
+            android:text="@string/common_cancel" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_save"
-            style="@style/Widget.Material3.Button"
+            style="@style/Widget.DexVNC.Button.Tonal"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/edit_save" />
+            android:layout_marginStart="8dp"
+            tools:text="@string/edit_add" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_save_connect"
+            style="@style/Widget.DexVNC.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            app:icon="@drawable/ic_arrow_forward"
+            app:iconGravity="end"
+            tools:text="@string/edit_add_connect" />
     </LinearLayout>
 </LinearLayout>

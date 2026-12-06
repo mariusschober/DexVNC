@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Status colours next to Material's roles: a live session, and a state that needs attention. -->
+    <attr name="colorSuccess" format="color" />
+    <attr name="colorOnSuccess" format="color" />
+    <attr name="colorWarning" format="color" />
+
+    <declare-styleable name="MaxWidthLinearLayout">
+        <attr name="columnMaxWidth" format="dimension" />
+    </declare-styleable>
+</resources>
