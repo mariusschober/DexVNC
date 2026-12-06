@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Connection list -->
+    <string name="launcher_new_button">New (Ctrl+N)</string>
+    <string name="launcher_new_tooltip">New connection (Ctrl+N)</string>
+    <string name="launcher_settings_button">Settings (Ctrl+,)</string>
+    <string name="launcher_empty_hint">Press Ctrl+N to add your VPS</string>
+    <string name="launcher_footer">Enter connect · E edit · Del delete · Menu or right-click for more · Ctrl+Q quit</string>
+    <string name="launcher_last_used">Last used %1$s</string>
+    <string name="launcher_never_used">Never used</string>
+    <string name="launcher_badge_view_only">View only</string>
+    <string name="launcher_badge_quality">Quality %1$d</string>
+    <string name="launcher_menu_connect">Connect</string>
+    <string name="launcher_menu_edit">Edit</string>
+    <string name="launcher_menu_duplicate">Duplicate</string>
+    <string name="launcher_menu_delete">Delete</string>
+    <string name="launcher_copy_name">%1$s (copy)</string>
+    <string name="launcher_delete_title">Delete %1$s?</string>
+    <string name="launcher_delete_message">The saved address and password are removed. Enter deletes, Esc cancels.</string>
+    <string name="launcher_delete_confirm">Delete</string>
+    <string name="common_cancel">Cancel</string>
+
+    <!-- Connection editor -->
+    <string name="edit_title_new">New connection</string>
+    <string name="edit_title_edit">Edit connection</string>
+    <string name="edit_name_label">Name (defaults to the host)</string>
+    <string name="edit_server_label">Server</string>
+    <string name="edit_server_help">host, host:1 (display 1), host:5901 (port) or [IPv6]:5901</string>
+    <string name="edit_server_preview">Connects to %1$s</string>
+    <string name="edit_password_label">Password</string>
+    <string name="edit_password_unchanged">Saved password (unchanged unless you type a new one)</string>
+    <string name="edit_password_none">No password. Leave empty for servers without one.</string>
+    <string name="edit_password_will_replace">The saved password will be replaced.</string>
+    <string name="edit_password_will_clear">The saved password will be removed.</string>
+    <string name="edit_clear_password">Clear saved password</string>
+    <string name="edit_view_only">View only</string>
+    <string name="edit_view_only_help">Keyboard and mouse input is not sent to the remote desktop.</string>
+    <string name="edit_auto_quality">Automatic quality</string>
+    <string name="edit_auto_quality_help">Choose encoding and quality from the measured bandwidth.</string>
+    <string name="edit_quality_value">Quality %1$d (0 smallest, 9 best)</string>
+    <string name="edit_resize_remote">Resize remote desktop to window</string>
+    <string name="edit_resize_remote_help">Keeps the remote desktop at one-to-one pixels.</string>
+    <string name="edit_capture_keyboard">Capture system shortcuts</string>
+    <string name="edit_capture_keyboard_help">Sends Alt+Tab and Meta to the remote desktop while it has focus.</string>
+    <string name="edit_save">Save (Ctrl+S)</string>
+    <string name="edit_cancel">Cancel (Esc)</string>
+    <string name="edit_save_failed">Could not protect the password. The connection was not saved.</string>
+    <string name="edit_not_found">That connection no longer exists.</string>
+
+    <!-- Server address errors (see HostPortError) -->
+    <string name="hostport_error_empty">Enter a server address.</string>
+    <string name="hostport_error_spaces">Remove the spaces from the address.</string>
+    <string name="hostport_error_host">Use letters, digits, dots, hyphens or underscores in the host name.</string>
+    <string name="hostport_error_ipv6">Not a valid IPv6 address. Put IPv6 addresses in [brackets] to add a port.</string>
+    <string name="hostport_error_bracket">Missing ] after the IPv6 address.</string>
+    <string name="hostport_error_suffix">Only :port or ::port may follow the ].</string>
+    <string name="hostport_error_missing_port">Enter a port after the colon.</string>
+    <string name="hostport_error_port">Port must be 1 to 65535. After one colon, 0 to 99 is a display number.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_stats_title">Show performance overlay on connect</string>
+    <string name="settings_stats_help">Opens the stats overlay when a session starts.</string>
+    <string name="settings_wifi_title">Wi-Fi low-latency mode</string>
+    <string name="settings_wifi_help">Holds a low-latency Wi-Fi lock while a viewer is visible.</string>
+    <string name="settings_reconnect_title">Auto-reconnect</string>
+    <string name="settings_reconnect_help">Retries dropped sessions with backoff. Never retries after an authentication failure.</string>
+    <string name="settings_confirm_title">Confirm before disconnect</string>
+    <string name="settings_confirm_help">Asks before closing a live session.</string>
+    <string name="settings_connect_on_launch">Connect on launch</string>
+    <string name="settings_connect_on_launch_help">Opens that connection as soon as DexVNC starts.</string>
+    <string name="settings_connect_off">Off</string>
+    <string name="settings_connection_label">%1$s (%2$s)</string>
+    <string name="settings_done">Done (Esc)</string>
+    <string name="settings_about">DexVNC — GPL-3.0 — built on TigerVNC</string>
+</resources>
