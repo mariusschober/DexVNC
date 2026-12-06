@@ -182,7 +182,13 @@ class LauncherActivity : AppCompatActivity() {
 
     private fun focusRow(position: Int) {
         if (position < 0 || position >= adapter.itemCount) return
-        // Focus once the RecyclerView has laid out the target row (scrollToPosition may need a pass).
+        // A row that is already laid out takes focus at once, so the next key, even in the same
+        // frame, acts on it (RecyclerView scrolls a focused row into view by itself).
+        if (!listView.isLayoutRequested && !listView.hasPendingAdapterUpdates()) {
+            val row = listView.findViewHolderForAdapterPosition(position)?.itemView
+            if (row != null && row.requestFocus()) return
+        }
+        // Otherwise focus once the RecyclerView has laid out the row (scrollToPosition may need a pass).
         listView.doOnNextLayout {
             listView.findViewHolderForAdapterPosition(position)?.itemView?.requestFocus()
         }

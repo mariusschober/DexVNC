@@ -36,6 +36,7 @@
     <string name="tile_chip_quality">Quality %1$d of 9</string>
     <string name="tile_last_used">Used %1$s</string>
     <string name="tile_never_used">Not used yet</string>
+    <string name="tile_used_just_now">Used just now</string>
 
     <!-- Row menu -->
     <string name="launcher_menu_connect">Connect</string>

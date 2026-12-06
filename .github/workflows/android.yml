@@ -51,6 +51,11 @@ jobs:
       - name: Build and test
         run: ./gradlew :app:assembleDebug :app:testDebugUnitTest --stacktrace
 
+      # The downloadable APK is the release variant: R8 shrinking can break what debug never
+      # exercises (JSch loads its ciphers by class name), so build it on every change too.
+      - name: Build release APK
+        run: ./gradlew :app:assembleRelease --stacktrace
+
       - name: Upload debug APK
         if: success()
         uses: actions/upload-artifact@v4

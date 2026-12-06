@@ -12,6 +12,11 @@ styles below instead of setting sizes and colours on each view.
 - **Icons**: `icons.py` draws the line icon set (24 dp grid, 1.75 strokes, round caps) and the 15 dp
   chip variants. Add an icon there, never by hand.
 
+- **README art**: `docs/readme/src/` holds the hero and the "How it works" strip as HTML in these
+  colours; `render.sh` renders them at 2x with headless Chrome. Screenshots in
+  `docs/readme/screens/` are 1920×1024 crops of the release build on a 160 dpi tablet emulator,
+  with sample computers only, 20 px corners and a 2 px `outlineVariant` edge.
+
 ## Colour
 
 `palette.py` holds the Material 3 roles for light and dark and checks the WCAG contrast of every
