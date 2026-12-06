@@ -15,5 +15,5 @@ render() { # name width height [query]
 }
 
 render hero 1280 640
-render steps-dark 1280 380 "?theme=dark"
-render steps-light 1280 380 "?theme=light"
+render steps-dark 1280 420 "?theme=dark"
+render steps-light 1280 420 "?theme=light"

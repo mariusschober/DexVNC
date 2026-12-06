@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mariusschober/DexVNC/releases/latest/download/DexVNC.apk"><img src="https://img.shields.io/badge/Download-APK-3D7BFF?style=for-the-badge&logo=android&logoColor=white" alt="Download the APK"></a>
+  <a href="https://github.com/mariusschober/DexVNC/releases/latest/download/DexVNC.apk"><img src="https://img.shields.io/badge/Download_the_APK-3D7BFF?style=for-the-badge&logo=android&logoColor=white" alt="Download the APK"></a>
 </p>
 
 <p align="center">
@@ -41,7 +41,7 @@ The measurements behind this table are in [docs/RESEARCH.md](docs/RESEARCH.md) a
 
 ## Download
 
-<a href="https://github.com/mariusschober/DexVNC/releases/latest/download/DexVNC.apk"><img src="https://img.shields.io/badge/Download-DexVNC.apk-3D7BFF?style=for-the-badge&logo=android&logoColor=white" alt="Download DexVNC.apk"></a>
+<a href="https://github.com/mariusschober/DexVNC/releases/latest/download/DexVNC.apk"><img src="https://img.shields.io/badge/Download_DexVNC.apk-3D7BFF?style=for-the-badge&logo=android&logoColor=white" alt="Download DexVNC.apk"></a>
 
 1. Open this page on your phone and tap **Download**.
 2. Open the downloaded file. Android asks whether your browser may install apps: allow it.
@@ -106,7 +106,7 @@ internet it is not. Choose **Secure tunnel (SSH)** when you add the computer and
 the screen through an encrypted SSH connection to the server, so screen sharing never has to be
 open to the outside.
 
-<p align="center"><img src="docs/readme/screens/ssh-trust.png" width="88%" alt="DexVNC asking: Is this really your server? It shows the server's fingerprint and the command that prints it on the server."></p>
+<p align="center"><img src="docs/readme/screens/ssh-trust.png" width="560" alt="DexVNC asking: Is this really your server? It shows the server's fingerprint and the command that prints it on the server."></p>
 
 - **No passwords for SSH.** DexVNC makes a key for this phone inside Android's secure key store.
   It can sign in, but it can never be copied out of the phone.
@@ -124,16 +124,27 @@ open to the outside.
 
 Press <kbd>F8</kbd> while connected to open the menu. Each item has its own key:
 
-| Key | In the <kbd>F8</kbd> menu | | Key | On the home screen |
-| :---: | --- | --- | :---: | --- |
-| <kbd>F</kbd> | Full screen on or off | | <kbd>Enter</kbd> | Connect |
-| <kbd>K</kbd> | Shortcuts to the computer or to DeX | | <kbd>E</kbd> | Edit the computer |
-| <kbd>C</kbd> | Send <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Del</kbd> | | <kbd>Ctrl</kbd>+<kbd>N</kbd> | Add a computer |
-| <kbd>8</kbd> | Send <kbd>F8</kbd> itself | | <kbd>Del</kbd> | Delete |
-| <kbd>S</kbd> | Connection stats: frame rate, delay, data | | <kbd>Shift</kbd>+<kbd>F10</kbd> | More options |
-| <kbd>L</kbd> | Measure how long a key press takes to show | | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Settings |
-| <kbd>R</kbd> | Redraw the screen | | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Save and connect (in the editor) |
-| <kbd>D</kbd> | Disconnect | | <kbd>Esc</kbd> | Close or go back |
+| Key | In the <kbd>F8</kbd> menu |
+| :---: | --- |
+| <kbd>F</kbd> | Full screen on or off |
+| <kbd>K</kbd> | Shortcuts go to the computer, or back to DeX |
+| <kbd>C</kbd> | Send <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Del</kbd> |
+| <kbd>8</kbd> | Send <kbd>F8</kbd> itself |
+| <kbd>S</kbd> | Connection stats: frame rate, delay, data |
+| <kbd>L</kbd> | Measure how long a key press takes to show |
+| <kbd>R</kbd> | Redraw the screen |
+| <kbd>D</kbd> | Disconnect |
+
+| Key | On the home screen and in the editor |
+| :---: | --- |
+| <kbd>Enter</kbd> | Connect to the selected computer |
+| <kbd>E</kbd> | Edit it |
+| <kbd>Del</kbd> | Delete it |
+| <kbd>Shift</kbd>+<kbd>F10</kbd> | More options |
+| <kbd>Ctrl</kbd>+<kbd>N</kbd> | Add a computer |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> | Settings |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Save and connect (in the editor) |
+| <kbd>Esc</kbd> | Close or go back |
 
 Copy and paste work both ways between the phone and the computer. Right-click a computer and
 choose **Add to home screen** to give it its own icon.
