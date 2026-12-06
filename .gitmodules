@@ -1,0 +1,9 @@
+[submodule "third_party/tigervnc"]
+	path = third_party/tigervnc
+	url = https://github.com/TigerVNC/tigervnc
+[submodule "third_party/libjpeg-turbo"]
+	path = third_party/libjpeg-turbo
+	url = https://github.com/libjpeg-turbo/libjpeg-turbo
+[submodule "third_party/pixman"]
+	path = third_party/pixman
+	url = https://gitlab.freedesktop.org/pixman/pixman.git

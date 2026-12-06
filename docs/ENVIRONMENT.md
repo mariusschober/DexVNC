@@ -93,3 +93,41 @@ ssh -o ClearAllForwardings=yes vps-agent 'tailscale status' | grep -i s23
 
 Inside the app, the stats overlay reports the RFB fence RTT; that number is
 authoritative (see ARCHITECTURE.md §9).
+
+## 6. Device loop: first run of DexVNC (2026-12-06)
+
+Measured with the debug build on the S23 Ultra in DeX (1920×1080 monitor, display 11),
+connected to the agent desktop through `adb reverse` → Mac → SSH → VPS.
+
+| What | Result |
+|---|---|
+| adb USB round trip (phone `nc` echo via `adb forward`) | p50 **2.9 ms**, p95 3.8 ms |
+| Kernel RTT of the SSH connection (`nettop`, Mac) | **62 ms** (Tailscale direct) |
+| App fence RTT, tunnel opened with `ssh -N` | **104–131 ms** |
+| App fence RTT, tunnel holding a session (`sleep`) | **63–65 ms**, the network floor |
+| Decode per update (Tight, AutoSelect) | p50 0.18 ms, p95 0.73 ms |
+| Present (window lock → post) | p50 ~0.5 ms |
+| AutoSelect throughput estimate | 14–20 Mbit/s → quality 6 |
+
+Lessons that cost time and must not be relearned:
+
+- **`ssh -N` adds about one RTT.** With no session, sshd never calls
+  `ssh_packet_set_interactive()`, so its socket keeps Nagle on. Small
+  server→client packets wait for the ACK of the previous segment while updates
+  stream. `scripts/tunnel.sh` therefore holds a `sleep` session. The Mac viewer
+  is fine when its SSH connection also runs a shell (pty session).
+- **Xvnc black-marks every connection that does not authenticate.** It doesn't
+  matter whether the password was wrong: banner reads, `nc -z` and handshake probes
+  through the tunnel all add a mark. Only a successful login clears them, and five
+  marks block 127.0.0.1 for every tunnel client. Once the block expires, one
+  attempt is allowed, and the timeout doubles each time (10 s, 20 s, 40 s…).
+  Check the tunnel with `lsof`, never by connecting.
+- **The DeX display is `FLAG_SECURE`.** `screencap` (even `-a`) cannot capture
+  it from the shell. Use `dumpsys window` / `dumpsys activity` for state and the
+  app's stats for rendering.
+- **A locked phone stops every DeX activity.** `isKeyguardShowing=true` →
+  `STOPPED`, surface destroyed. The session stays connected through the
+  foreground service; presenting again after unlock still has to be verified.
+- **The phone may be shared with other tools.** Never `logcat -c` (read with
+  `-T <device time>`), never `adb reverse --remove-all`, and check
+  `mCurrentFocus` before injecting input.

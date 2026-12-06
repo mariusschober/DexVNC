@@ -3,16 +3,428 @@ package io.github.mariusschober.dexvnc.viewer
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.TextView
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import io.github.mariusschober.dexvnc.BuildConfig
+import io.github.mariusschober.dexvnc.R
+import io.github.mariusschober.dexvnc.data.AppSettingsStore
+import io.github.mariusschober.dexvnc.data.ConnectionStores
+import io.github.mariusschober.dexvnc.input.CursorIcons
+import io.github.mariusschober.dexvnc.input.KeySink
+import io.github.mariusschober.dexvnc.input.KeyTranslator
+import io.github.mariusschober.dexvnc.input.PointerSink
+import io.github.mariusschober.dexvnc.input.PointerTranslator
+import io.github.mariusschober.dexvnc.net.WifiLowLatency
+import io.github.mariusschober.dexvnc.session.NativeSession
+import io.github.mariusschober.dexvnc.session.SessionService
 
-/** The remote desktop window. OWNER: coordinator. (Skeleton; full implementation follows.) */
-class ViewerActivity : Activity() {
+/**
+ * The remote desktop window (docs/ARCHITECTURE.md §4–§6). Owns one
+ * [NativeSession]; routes the physical keyboard to [KeyTranslator] and the mouse
+ * (via [DesktopView]) to [PointerTranslator]; keeps DeX integration (shortcut
+ * capture, fullscreen, back handling, foreground service, Wi-Fi lock) in step
+ * with the window's focus and visibility.
+ */
+class ViewerActivity : Activity(), NativeSession.Listener, ViewerMenuActions {
+
+    /** Where to connect; the password stays in memory only for reconnects. */
+    private data class Target(
+        val name: String,
+        val host: String,
+        val port: Int,
+        val password: String?,
+        val obfuscatedPassword: ByteArray?,
+        val options: NativeSession.Options,
+        val remoteResize: Boolean,
+        val captureKeyboard: Boolean,
+    )
+
+    private val main = Handler(Looper.getMainLooper())
+    private lateinit var frame: DesktopFrame
+    private lateinit var desktop: DesktopView
+    private lateinit var overlay: StatsOverlay
+    private lateinit var status: TextView
+    private lateinit var keys: KeyTranslator
+    private lateinit var pointer: PointerTranslator
+    private lateinit var clipboard: ClipboardBridge
+    private lateinit var wifi: WifiLowLatency
+    private lateinit var capture: ShortcutCapture
+    private lateinit var fullscreen: FullscreenController
+
+    private var session: NativeSession? = null
+    private var target: Target? = null
+    private var state = 0
+    private var everConnected = false
+    private var userDisconnect = false
+    private var reconnectAttempt = 0
+    private var captureWanted = true
+    private var statsVisible = false
+    private var syncLocksPending = true
+    private var availW = 0
+    private var availH = 0
+    private var backCallbackRegistered = false
+
+    private val swallowBack = OnBackInvokedCallback { /* mouse BACK button: sent to the server as XF86Back */ }
+    private val sendSize = Runnable {
+        val t = target ?: return@Runnable
+        if (t.remoteResize && availW > 0 && availH > 0) session?.requestDesktopSize(availW, availH)
+    }
+    private val reconnect = Runnable { connect() }
+
+    // ------------------------------------------------------------------ lifecycle
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        keys = KeyTranslator(KeySink { id, qnum, keysym, down -> session?.sendKey(id, qnum, keysym, down) })
+        keys.onMenuKey = { showMenu() }
+        pointer = PointerTranslator(object : PointerSink {
+            override fun sendPointer(x: Int, y: Int, buttonMask: Int) {
+                session?.sendPointer(x, y, buttonMask)
+            }
+
+            override fun sendKeysym(keysym: Int, down: Boolean) {
+                session?.sendKey(SYNTHETIC_ID_BASE + (keysym and 0xffff), 0, keysym, down)
+            }
+        })
+        clipboard = ClipboardBridge(this) { text -> session?.sendClipboardText(text) }
+        wifi = WifiLowLatency(this)
+        capture = ShortcutCapture(this)
+        fullscreen = FullscreenController(this)
+
+        frame = DesktopFrame(this)
+        desktop = DesktopView(this, pointer)
+        desktop.surfaceSink = { surface -> session?.setSurface(surface) }
+        frame.addView(desktop)
+        frame.desktop = desktop
+        frame.onAvailableSize = { w, h ->
+            availW = w
+            availH = h
+            main.removeCallbacks(sendSize)
+            main.postDelayed(sendSize, RESIZE_DEBOUNCE_MS)
+        }
+        overlay = StatsOverlay(this).apply { visibility = View.GONE }
+        frame.addView(overlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        status = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            gravity = Gravity.CENTER
+            setPadding(48, 48, 48, 48)
+        }
+        frame.addView(status, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        setContentView(frame)
+
+        statsVisible = AppSettingsStore.get(this).showStatsOnConnect
+        SessionService.disconnectHandler = { main.post { disconnect() } }
+
+        val t = resolveTarget(intent)
+        if (t == null) {
+            showStatus(getString(R.string.viewer_no_target))
+            return
+        }
+        startTarget(t)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // singleTask: a new connection request replaces the current session.
+        val t = resolveTarget(intent) ?: return
+        if (t.host == target?.host && t.port == target?.port && state == NativeSession.STATE_CONNECTED) return
+        teardownSession()
+        startTarget(t)
+    }
+
+    /** A new destination: reconnect bookkeeping starts over. Reconnects reuse [connect]. */
+    private fun startTarget(t: Target) {
+        target = t
+        captureWanted = t.captureKeyboard
+        everConnected = false
+        reconnectAttempt = 0
+        connect()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        session?.setUpdatesEnabled(true)
+        if (AppSettingsStore.get(this).wifiLowLatency) wifi.acquire()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        clipboard.start()
+    }
+
+    override fun onPause() {
+        clipboard.stop()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        session?.setUpdatesEnabled(false)
+        wifi.release()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
+        SessionService.disconnectHandler = null
+        teardownSession()
+        SessionService.stop(this)
+        super.onDestroy()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            desktop.requestFocus()
+            syncLocksPending = true
+            if (captureWanted && state == NativeSession.STATE_CONNECTED) capture.enable()
+            clipboard.onWindowFocusGained()
+        } else {
+            // Never leave keys or buttons stuck on the server (hard rule §1.4).
+            keys.releaseAll()
+            pointer.releaseAll()
+            session?.releaseAllKeys()
+            capture.disable()
+        }
+    }
+
+    // ------------------------------------------------------------------ input
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val connected = state == NativeSession.STATE_CONNECTED
+        if (connected && isKeyboard(event)) {
+            if (syncLocksPending && event.action == KeyEvent.ACTION_DOWN && !isLockKey(event.keyCode)) {
+                syncLocksPending = false
+                keys.syncLocks(event.metaState)
+            }
+            if (keys.onKeyEvent(event)) return true
+        }
+        // A mouse back button also produces a synthetic KEYCODE_BACK: swallow it.
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.isFromSource(InputDevice.SOURCE_MOUSE)) return true
+        if (!connected && event.action == KeyEvent.ACTION_UP) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> if (target != null) {
+                    reconnectAttempt = 0
+                    connect()
+                    return true
+                }
+                KeyEvent.KEYCODE_ESCAPE -> {
+                    finish()
+                    return true
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun isKeyboard(event: KeyEvent): Boolean {
+        if (!event.isFromSource(InputDevice.SOURCE_KEYBOARD)) return false
+        // A mouse's BACK/FORWARD buttons are handled by the pointer path.
+        return !event.isFromSource(InputDevice.SOURCE_MOUSE)
+    }
+
+    private fun isLockKey(keyCode: Int) =
+        keyCode == KeyEvent.KEYCODE_CAPS_LOCK || keyCode == KeyEvent.KEYCODE_NUM_LOCK || keyCode == KeyEvent.KEYCODE_SCROLL_LOCK
+
+    // ------------------------------------------------------------------ session
+
+    private fun resolveTarget(intent: Intent): Target? {
+        val id = intent.getLongExtra(EXTRA_CONNECTION_ID, 0L)
+        if (id != 0L) {
+            val c = ConnectionStores.get(this).get(id) ?: return null
+            return Target(
+                name = c.name, host = c.host, port = c.port, password = c.password, obfuscatedPassword = null,
+                options = NativeSession.Options(viewOnly = c.viewOnly, autoSelect = c.autoSelect, qualityLevel = c.qualityLevel),
+                remoteResize = c.remoteResize, captureKeyboard = c.captureKeyboard,
+            )
+        }
+        // Debug builds only: direct connection for the scripted dev loop (scripts/deploy.sh).
+        if (BuildConfig.DEBUG && intent.hasExtra(EXTRA_HOST)) {
+            val host = intent.getStringExtra(EXTRA_HOST) ?: return null
+            val port = intent.getIntExtra(EXTRA_PORT, 5900)
+            val obf = intent.getStringExtra(EXTRA_PASSWORD_OBF_HEX)?.let(::hexToBytes)
+            return Target(
+                name = "$host:$port", host = host, port = port, password = null, obfuscatedPassword = obf,
+                options = NativeSession.Options(), remoteResize = true, captureKeyboard = true,
+            )
+        }
+        return null
+    }
+
+    private fun connect() {
+        val t = target ?: return
+        main.removeCallbacks(reconnect)
+        teardownSession()
+        userDisconnect = false
+        val s = NativeSession(this)
+        session = s
+        desktop.holder.surface?.takeIf { it.isValid }?.let { s.setSurface(it) }
+        showStatus(getString(R.string.viewer_connecting, t.name))
+        s.connect(t.host, t.port, t.password, t.obfuscatedPassword, t.options)
+    }
+
+    private fun teardownSession() {
+        val s = session ?: return
+        session = null
+        capture.disable()
+        unregisterBack()
+        s.setSurface(null)
+        s.disconnect()
+        s.destroy()
+        state = 0
+    }
+
+    override fun onState(state: Int, message: String?) {
+        this.state = state
+        val t = target
+        when (state) {
+            NativeSession.STATE_CONNECTING -> showStatus(getString(R.string.viewer_connecting, t?.name ?: ""))
+            NativeSession.STATE_AUTHENTICATING -> showStatus(getString(R.string.viewer_authenticating))
+            NativeSession.STATE_CONNECTED -> {
+                everConnected = true
+                reconnectAttempt = 0
+                hideStatus()
+                registerBack()
+                desktop.requestFocus()
+                if (captureWanted && hasWindowFocus()) capture.enable()
+                overlay.visibility = if (statsVisible) View.VISIBLE else View.GONE
+                main.post(sendSize)
+                SessionService.start(this, t?.name ?: "")
+            }
+            NativeSession.STATE_AUTH_FAILED -> {
+                // Never retry automatically: repeated failures blacklist the client address.
+                endSession()
+                val blocked = message?.contains("Too many security failures") == true
+                showStatus(if (blocked) getString(R.string.viewer_blocked) else getString(R.string.viewer_auth_failed, message ?: ""))
+            }
+            NativeSession.STATE_DISCONNECTED, NativeSession.STATE_ERROR -> {
+                endSession()
+                if (userDisconnect) return
+                val settings = AppSettingsStore.get(this)
+                if (settings.autoReconnect && everConnected && reconnectAttempt < MAX_RECONNECTS) {
+                    val delay = RECONNECT_BASE_MS shl reconnectAttempt
+                    reconnectAttempt++
+                    showStatus(getString(R.string.viewer_reconnecting, message ?: getString(R.string.viewer_connection_lost), delay / 1000))
+                    main.postDelayed(reconnect, delay)
+                } else {
+                    showStatus(getString(R.string.viewer_disconnected, message ?: getString(R.string.viewer_connection_lost)))
+                }
+            }
+        }
+    }
+
+    /** The native side is gone: drop input state and DeX hooks, keep the window. */
+    private fun endSession() {
+        capture.disable()
+        unregisterBack()
+        keys.releaseAll()
+        SessionService.stop(this)
+    }
+
+    override fun onDesktopSize(width: Int, height: Int) {
+        frame.setFramebufferSize(width, height)
+        desktop.setFramebufferSize(width, height)
+    }
+
+    override fun onCursor(argb: IntArray?, width: Int, height: Int, hotX: Int, hotY: Int) {
+        desktop.setRemoteCursor(CursorIcons.create(this, argb, width, height, hotX, hotY))
+    }
+
+    override fun onClipboardText(text: String) = clipboard.onServerText(text)
+
+    override fun onBell() {}
+
+    override fun onLedState(capsLock: Boolean, numLock: Boolean, scrollLock: Boolean) =
+        keys.onServerLedState(capsLock, numLock, scrollLock)
+
+    override fun onStats(stats: FloatArray) {
+        if (statsVisible) overlay.update(stats, capture.mode)
+    }
+
+    // ------------------------------------------------------------------ F8 menu
+
+    private fun showMenu() {
+        ViewerMenu.show(this, ViewerMenuState(fullscreen.isFullscreen, capture.active, capture.mode, statsVisible), this)
+    }
+
+    override fun toggleFullscreen() = fullscreen.toggle()
+
+    override fun toggleKeyboardCapture() {
+        captureWanted = !capture.active
+        if (captureWanted) capture.enable() else capture.disable()
+    }
+
+    override fun sendCtrlAltDel() = keys.sendCtrlAltDel()
+
+    override fun sendF8() = keys.tapKeysym(XK_F8)
+
+    override fun toggleStats() {
+        statsVisible = !statsVisible
+        overlay.visibility = if (statsVisible) View.VISIBLE else View.GONE
+    }
+
+    override fun runLatencyTest() {
+        if (!statsVisible) toggleStats()
+        session?.startLatencyTest()
+    }
+
+    override fun refresh() {
+        session?.refreshFull()
+    }
+
+    override fun disconnect() {
+        userDisconnect = true
+        teardownSession()
+        finish()
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private fun registerBack() {
+        if (backCallbackRegistered) return
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, swallowBack)
+        backCallbackRegistered = true
+    }
+
+    private fun unregisterBack() {
+        if (!backCallbackRegistered) return
+        onBackInvokedDispatcher.unregisterOnBackInvokedCallback(swallowBack)
+        backCallbackRegistered = false
+    }
+
+    private fun showStatus(text: String) {
+        status.text = text
+        status.visibility = View.VISIBLE
+        Log.i(TAG, text)
+    }
+
+    private fun hideStatus() {
+        status.visibility = View.GONE
     }
 
     companion object {
+        private const val TAG = "DexVNC/Viewer"
+        private const val RESIZE_DEBOUNCE_MS = 200L
+        private const val RECONNECT_BASE_MS = 1000L
+        private const val MAX_RECONNECTS = 5
+        private const val SYNTHETIC_ID_BASE = 0x40000
+        private const val XK_F8 = 0xffc5
+
         /** Long: id of a saved Connection (ConnectionStores). */
         const val EXTRA_CONNECTION_ID = "connection_id"
         /** Debug builds only: direct host/port and an obfuscated (vncpasswd format) password as hex. */
@@ -26,6 +438,12 @@ class ViewerActivity : Activity() {
                     .putExtra(EXTRA_CONNECTION_ID, connectionId)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
+        }
+
+        private fun hexToBytes(hex: String): ByteArray? {
+            val clean = hex.trim()
+            if (clean.length % 2 != 0 || clean.any { Character.digit(it, 16) < 0 }) return null
+            return ByteArray(clean.length / 2) { i -> clean.substring(2 * i, 2 * i + 2).toInt(16).toByte() }
         }
     }
 }

@@ -76,15 +76,19 @@ class NativeSession(private val listener: Listener) {
     fun startLatencyTest() { if (handle != 0L) nativeLatencyTest(handle) }
 
     // ---- called from native threads; marshal to main ----
-    @Suppress("unused") private fun onNativeState(state: Int, message: String?) { main.post { listener.onState(state, message) } }
-    @Suppress("unused") private fun onNativeDesktopSize(w: Int, h: Int) { main.post { listener.onDesktopSize(w, h) } }
-    @Suppress("unused") private fun onNativeCursor(argb: IntArray?, w: Int, h: Int, hx: Int, hy: Int) {
-        main.post { listener.onCursor(argb, w, h, hx, hy) }
+    /** Runs [block] on the main thread unless this session was destroyed in the meantime. */
+    private inline fun deliver(crossinline block: () -> Unit) {
+        main.post { if (handle != 0L) block() }
     }
-    @Suppress("unused") private fun onNativeClipboard(text: String) { main.post { listener.onClipboardText(text) } }
-    @Suppress("unused") private fun onNativeBell() { main.post { listener.onBell() } }
+    @Suppress("unused") private fun onNativeState(state: Int, message: String?) { deliver { listener.onState(state, message) } }
+    @Suppress("unused") private fun onNativeDesktopSize(w: Int, h: Int) { deliver { listener.onDesktopSize(w, h) } }
+    @Suppress("unused") private fun onNativeCursor(argb: IntArray?, w: Int, h: Int, hx: Int, hy: Int) {
+        deliver { listener.onCursor(argb, w, h, hx, hy) }
+    }
+    @Suppress("unused") private fun onNativeClipboard(text: String) { deliver { listener.onClipboardText(text) } }
+    @Suppress("unused") private fun onNativeBell() { deliver { listener.onBell() } }
     @Suppress("unused") private fun onNativeLed(caps: Boolean, num: Boolean, scroll: Boolean) {
-        main.post { listener.onLedState(caps, num, scroll) }
+        deliver { listener.onLedState(caps, num, scroll) }
     }
 
     private external fun nativeCreate(): Long
