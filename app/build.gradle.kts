@@ -17,7 +17,9 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
             cmake {
-                arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_ARM_NEON=TRUE")
+                // FLEXIBLE_PAGE_SIZES: 16 KB-aligned LOAD segments (NDK r27; default from r28).
+                // Android 15+ warns about debuggable apps without them, and 16 KB-page devices need them.
+                arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_ARM_NEON=TRUE", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
                 cppFlags += listOf("-std=c++17")
             }
         }
